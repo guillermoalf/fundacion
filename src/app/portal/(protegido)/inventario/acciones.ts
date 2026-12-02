@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { casilla, ejecutar, ErrorUsuario, entero, numero, texto, textoObligatorio, type Resultado } from "@/lib/portal/acciones";
 import { hoyCR } from "@/lib/portal/formato";
+import { sql } from "kysely";
+import { movimientoPorConteo } from "@/lib/calculos/inventario";
 
 type R = Resultado | null;
 
@@ -119,6 +121,52 @@ export async function editarCategoria(_: R, f: FormData): Promise<R> {
       if (!n) throw new ErrorUsuario(SIN_PERMISO_CATEGORIAS);
     });
     return {};
+  });
+  if (r.ok) revalidatePath("/portal/inventario", "layout");
+  return r;
+}
+
+/**
+ * Conteo semanal por teléfono: por cada producto con cantidad escrita, compara con lo que había en el sistema a esa
+ * fecha (se recalcula aquí, no se confía en la pantalla) y registra el consumo como salida (o un ajuste si queda más).
+ */
+export async function registrarConteoInventario(_: R, f: FormData): Promise<R> {
+  const { consultar } = await obtenerSesion();
+  const r = await ejecutar(async () => {
+    const fecha = texto(f, "fecha") ?? hoyCR();
+    if (fecha > hoyCR()) throw new ErrorUsuario("La fecha del conteo no puede ser futura.");
+    const informadoPor = texto(f, "informado_por");
+    const contados: { producto: number; contado: number }[] = [];
+    for (const [k, v] of f.entries()) {
+      if (!k.startsWith("queda_") || typeof v !== "string" || v.trim() === "") continue;
+      const contado = Number(v.replace(",", "."));
+      if (!Number.isFinite(contado) || contado < 0) throw new ErrorUsuario("Revise las cantidades: deben ser números de cero en adelante.");
+      contados.push({ producto: Number(k.slice(6)), contado });
+    }
+    if (!contados.length) throw new ErrorUsuario("Escriba cuánto queda de al menos un producto.");
+    const { ajustes } = await consultar(async (tx) => {
+      const ids = contados.map((c) => c.producto);
+      const saldos = await tx.selectFrom("inventario_movimientos").select(["producto_id",
+        sql<string>`sum(case when tipo in ('entrada','ajuste') then cantidad else -cantidad end)`.as("saldo")])
+        .where("producto_id", "in", ids).where("fecha", "<=", fecha).groupBy("producto_id").execute();
+      const saldo = new Map(saldos.map((s) => [s.producto_id, Number(s.saldo)]));
+      const conteo = await tx.insertInto("conteos_inventario").values({ fecha, informado_por: informadoPor, notas: texto(f, "notas") }).returning("id").executeTakeFirstOrThrow();
+      const etiqueta = `conteo del ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`;
+      let ajustes = 0;
+      for (const c of contados) {
+        const enSistema = saldo.get(c.producto) ?? 0;
+        await tx.insertInto("conteo_inventario_lineas").values({ conteo_id: conteo.id, producto_id: c.producto, en_sistema: enSistema, contado: c.contado }).execute();
+        const m = movimientoPorConteo(enSistema, c.contado);
+        if (!m) continue;
+        if (m.tipo === "ajuste") ajustes++;
+        await tx.insertInto("inventario_movimientos").values({
+          producto_id: c.producto, tipo: m.tipo, cantidad: m.cantidad, fecha, conteo_id: conteo.id, entregado_a: informadoPor,
+          motivo: m.tipo === "salida" ? `Consumo según ${etiqueta}` : `Quedaba más de lo registrado según ${etiqueta}: revise si falta registrar una compra`,
+        }).execute();
+      }
+      return { ajustes };
+    });
+    return { productos: contados.length, ajustes };
   });
   if (r.ok) revalidatePath("/portal/inventario", "layout");
   return r;

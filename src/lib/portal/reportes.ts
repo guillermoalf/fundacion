@@ -1,7 +1,9 @@
 import { sql } from "kysely";
 import type { Tx } from "@/lib/db";
-import { agrupar, filtrarActivos, type ActivoReporte, type ConfigReporte, type TipoReporte } from "@/lib/reportes/activos";
+import { agrupar, contiene, filtrarActivos, type ActivoReporte, type ConfigReporte, type TipoReporte } from "@/lib/reportes/activos";
 import { hoyCR, rangoMes } from "@/lib/portal/formato";
+import { alfa } from "@/lib/db/orden";
+import { filasFormulario1 } from "@/lib/export/controlInventario";
 import type { LineaCompra, MovimientoInventario, ProductoInventario } from "@/lib/reportes/inventario";
 import { ivaPorLinea } from "@/lib/calculos/precios";
 
@@ -85,3 +87,23 @@ export function periodo(tipo: TipoReporte, sp: { corte?: string | null; desde?: 
   const mes = rangoMes(hoy.slice(0, 7));
   return { corte: hoy, desde: esFecha(sp.desde) ? sp.desde! : mes.desde, hasta: esFecha(sp.hasta) ? sp.hasta! : mes.hasta };
 }
+
+/**
+ * Formulario N.º 1 del período: productos de las categorías del reporte (o, si no marcó ninguna, las que van en el
+ * formulario de alimentos o de aseo según Inventario → Categorías) con todos sus movimientos hasta la fecha final.
+ */
+export async function armarFormulario1(tx: Tx, c: ConfigReporte, desde: string, hasta: string) {
+  const cats = c.categoriasProducto.length ? c.categoriasProducto
+    : (await tx.selectFrom("categorias_producto").select("codigo").where("reporte", "=", c.varianteFormulario).execute()).map((x) => x.codigo);
+  if (!cats.length) return [];
+  const productos = (await tx.selectFrom("productos").select(["id", "nombre", "unidad"]).where("categoria", "in", cats).orderBy(alfa("nombre")).execute())
+    .filter((p) => contiene([p.nombre], c.buscar));
+  if (!productos.length) return [];
+  const movs = await tx.selectFrom("inventario_movimientos as m")
+    .leftJoin("compra_lineas as l", "l.id", "m.compra_linea_id").leftJoin("compras as co", "co.id", "l.compra_id")
+    .leftJoin("fuentes_financiamiento as f", "f.id", "co.fuente_id").leftJoin("perfiles as u", "u.id", "m.registrado_por")
+    .select(["m.producto_id", "m.tipo", "m.cantidad", "m.fecha", "m.entregado_a", "m.motivo", "co.numero_factura as factura", "f.codigo as fuente", "u.nombre as registrado_por"])
+    .where("m.producto_id", "in", productos.map((p) => p.id)).where("m.fecha", "<=", hasta).orderBy("m.fecha").orderBy("m.creado_en").execute();
+  return filasFormulario1(productos, movs.map((m) => ({ ...m, cantidad: Number(m.cantidad) })), desde, hasta, c.fuentes);
+}
+

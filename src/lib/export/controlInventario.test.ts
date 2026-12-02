@@ -19,7 +19,7 @@ const movs: MovimientoInv[] = [
 
 describe("Formulario N.º 1 (control de inventarios mensual)", () => {
   it("empieza con el saldo anterior y lleva el saldo después de cada movimiento", () => {
-    const f = filasFormulario1(productos, movs, "2026-11");
+    const f = filasFormulario1(productos, movs, "2026-11-01", "2026-11-30");
     expect(f.map((x) => [x.factura, x.ingreso, x.salida, x.saldo])).toEqual([
       ["Saldo anterior", null, null, 30],
       ["F-77", 25, null, 55],
@@ -30,9 +30,17 @@ describe("Formulario N.º 1 (control de inventarios mensual)", () => {
     expect(f[2].recibido).toBe("Cocinera");
   });
 
+  it("marca las compras hechas con otro fondo cuando el formulario es de un fondo", () => {
+    const m: MovimientoInv[] = [
+      { producto_id: 2, tipo: "entrada", cantidad: 4, fecha: "2026-11-03", factura: "J-1", fuente: "JPS" },
+      { producto_id: 2, tipo: "entrada", cantidad: 2, fecha: "2026-11-04", factura: "P-9", fuente: "PROPIOS" },
+    ];
+    expect(filasFormulario1(productos, m, "2026-11-01", "2026-11-30", ["JPS"]).map((x) => x.factura)).toEqual(["J-1", "P-9 (fondo PROPIOS)"]);
+  });
+
   it("genera el Excel con la disposición de la plantilla (alimentos y aseo)", async () => {
     for (const variante of ["alimentos", "aseo"] as const) {
-      const buf = await generarFormulario1({ variante, mes: "2026-11", filas: filasFormulario1(productos, movs, "2026-11") });
+      const buf = await generarFormulario1({ variante, consecutivo: "#011-2026", filas: filasFormulario1(productos, movs, "2026-11-01", "2026-11-30") });
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(buf as unknown as ArrayBuffer);
       const ws = wb.getWorksheet("Hoja1")!;

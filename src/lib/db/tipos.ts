@@ -203,6 +203,13 @@ export interface ConteoDetalle {
   nota: string | null;
 }
 
+export interface ConteoInventarioLineas {
+  contado: Numeric;
+  conteo_id: string;
+  en_sistema: Numeric;
+  producto_id: number;
+}
+
 export interface ConteosFisicos {
   acta_firmada_url: string | null;
   cerrado: Generated<boolean>;
@@ -212,6 +219,15 @@ export interface ConteosFisicos {
   realizado_por: Generated<string | null>;
   responsable_id: string;
   ubicacion_id: number;
+}
+
+export interface ConteosInventario {
+  creado_en: Generated<Timestamp>;
+  fecha: Generated<string>;
+  id: Generated<string>;
+  informado_por: string | null;
+  notas: string | null;
+  registrado_por: Generated<string | null>;
 }
 
 export interface DispositivosKiosko {
@@ -254,6 +270,18 @@ export interface EstudiosSocioeconomicos {
   trabajador_social: string | null;
 }
 
+export interface FormulariosGenerados {
+  anio: number;
+  archivo_id: string;
+  desde: string;
+  generado_en: Generated<Timestamp>;
+  generado_por: Generated<string | null>;
+  hasta: string;
+  id: Generated<string>;
+  numero: number;
+  reporte_id: string;
+}
+
 export interface FotosPerfil {
   actualizada_en: Generated<Timestamp>;
   contenido: Buffer | null;
@@ -282,6 +310,7 @@ export interface Horarios {
 export interface InventarioMovimientos {
   cantidad: Numeric;
   compra_linea_id: string | null;
+  conteo_id: string | null;
   creado_en: Generated<Timestamp>;
   entregado_a: string | null;
   fecha: Generated<string>;
@@ -546,10 +575,13 @@ export interface DB {
   compra_lineas: CompraLineas;
   compras: Compras;
   conteo_detalle: ConteoDetalle;
+  conteo_inventario_lineas: ConteoInventarioLineas;
   conteos_fisicos: ConteosFisicos;
+  conteos_inventario: ConteosInventario;
   dispositivos_kiosko: DispositivosKiosko;
   empleados: Empleados;
   estudios_socioeconomicos: EstudiosSocioeconomicos;
+  formularios_generados: FormulariosGenerados;
   fotos_perfil: FotosPerfil;
   fuentes_financiamiento: FuentesFinanciamiento;
   horarios: Horarios;

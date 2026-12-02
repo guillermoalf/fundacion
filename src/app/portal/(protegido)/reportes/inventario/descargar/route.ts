@@ -51,7 +51,7 @@ export async function GET(req: Request) {
       headers: { "Content-Type": DOCX_MIME, "Content-Disposition": `attachment; filename="Control_limpieza_${mes}.docx"`, "Cache-Control": "no-store" },
     });
   }
-  const buf = await generarFormulario1({ variante: tipo as "alimentos" | "aseo", mes, filas: filasFormulario1(d.productos, movs, mes) });
+  const buf = await generarFormulario1({ variante: tipo as "alimentos" | "aseo", consecutivo: "(vista previa)", filas: filasFormulario1(d.productos, movs, desde, hasta) });
   return new Response(new Uint8Array(buf), {
     headers: { "Content-Type": XLSX_MIME, "Content-Disposition": `attachment; filename="Control_inventarios_${tipo}_${mes}.xlsx"`, "Cache-Control": "no-store" },
   });

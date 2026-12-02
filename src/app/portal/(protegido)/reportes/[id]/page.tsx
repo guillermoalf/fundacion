@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { obtenerSesion } from "@/lib/portal/sesion";
-import { cantidad, colones, fecha } from "@/lib/portal/formato";
+import { cantidad, colones, fecha, fechaHora } from "@/lib/portal/formato";
 import { ESTADOS_ACTIVO } from "@/lib/portal/catalogos";
-import { armarReporte, comprasParaReporte, inventarioParaReporte, periodo } from "@/lib/portal/reportes";
+import { armarFormulario1, armarReporte, comprasParaReporte, inventarioParaReporte, periodo } from "@/lib/portal/reportes";
+import { periodosRapidos } from "@/lib/reportes/periodos";
+import { hoyCR } from "@/lib/portal/formato";
+import GenerarFormulario from "./GenerarFormulario";
 import { conteoActivos, ESTADOS_CONTEO, normalizarConfig, tipoReporte, TIPOS_REPORTE, type ConfigReporte, type TipoReporte } from "@/lib/reportes/activos";
 import { filtrarCompras, resumenInventario, sumar } from "@/lib/reportes/inventario";
 import Encabezado from "../../../_ui/Encabezado";
 import Tabla from "../../../_ui/Tabla";
+import Vacio from "../../../_ui/Vacio";
 import { Insignia } from "../../../_ui/Insignias";
 import { estiloBoton, estiloEtiqueta, estiloInput, estiloTarjeta } from "../../../_ui/estilos";
 import FormularioReporte from "../FormularioReporte";
@@ -28,9 +32,10 @@ function resumenConfig(tipo: TipoReporte, c: ConfigReporte, minimo: number | nul
     ];
   }
   return [
-    c.fuentes.length && tipo === "compras" ? `fondos ${c.fuentes.join(", ")}` : null, ...comunes,
+    tipo === "inventario" ? (c.formatoInventario === "formulario1" ? `Formulario N.º 1 (${c.varianteFormulario === "aseo" ? "aseo" : "alimentos"})` : "Resumen por producto") : null,
+    c.fuentes.length && (tipo === "compras" || c.formatoInventario === "formulario1") ? `fondo${c.fuentes.length > 1 ? "s" : ""} ${c.fuentes.join(", ")}` : null, ...comunes,
     c.proveedores.length && tipo === "compras" ? `${c.proveedores.length} proveedor(es)` : null,
-    c.categoriasProducto.length ? `${c.categoriasProducto.length} categoría(s)` : "todas las categorías",
+    c.categoriasProducto.length ? `${c.categoriasProducto.length} categoría(s)` : tipo === "inventario" && c.formatoInventario === "formulario1" ? `categorías de ${c.varianteFormulario === "aseo" ? "aseo" : "alimentos"}` : "todas las categorías",
   ];
 }
 
@@ -47,6 +52,12 @@ export default async function ReportePage({ params, searchParams }: { params: Pr
     const p = periodo(tipo, sp);
     const op = esAdmin ? await opcionesReporte(tx) : null;
     if (tipo === "compras") return { r, tipo, config, p, op, compras: filtrarCompras(await comprasParaReporte(tx, p.desde, p.hasta), config, p.desde, p.hasta) };
+    if (tipo === "inventario" && config.formatoInventario === "formulario1") {
+      const historial = await tx.selectFrom("formularios_generados as g").leftJoin("perfiles as u", "u.id", "g.generado_por")
+        .select(["g.id", "g.anio", "g.numero", "g.desde", "g.hasta", "g.archivo_id", "g.generado_en", "u.nombre as quien"])
+        .where("g.reporte_id", "=", id).orderBy("g.anio", "desc").orderBy("g.numero", "desc").execute();
+      return { r, tipo, config, p, op, formulario: await armarFormulario1(tx, config, p.desde, p.hasta), historial };
+    }
     if (tipo === "inventario") {
       const inv = await inventarioParaReporte(tx, p.hasta);
       return { r, tipo, config, p, op, inventario: resumenInventario(inv.productos, inv.movs, config, p.desde, p.hasta) };
@@ -75,8 +86,17 @@ export default async function ReportePage({ params, searchParams }: { params: Pr
             <label className="space-y-1.5"><span className={estiloEtiqueta}>Hasta</span><input type="date" name="hasta" defaultValue={p.hasta} className={estiloInput} /></label>
           </>)}
           <button className={estiloBoton.secundario}>Ver</button>
-          <a href={`/portal/reportes/${r.id}/descargar?${qs}`} className={estiloBoton.primario}>Exportar Excel</a>
+          <a href={`/portal/reportes/${r.id}/descargar?${qs}`} className={d.formulario ? estiloBoton.secundario : estiloBoton.primario}>{d.formulario ? "Vista previa en Excel" : "Exportar Excel"}</a>
+          {d.formulario && esAdmin && <GenerarFormulario id={r.id} desde={p.desde} hasta={p.hasta} periodo={`del ${fecha(p.desde)} al ${fecha(p.hasta)}`} />}
         </form>
+        {tipo !== "activos" && (
+          <div className="flex flex-wrap gap-2">
+            {periodosRapidos(hoyCR()).map((x) => (
+              <a key={x.texto} href={`?desde=${x.desde}&hasta=${x.hasta}`}
+                className={`rounded-full px-3 py-1 text-sm font-medium ${x.desde === p.desde && x.hasta === p.hasta ? "bg-sky-600 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>{x.texto}</a>
+            ))}
+          </div>
+        )}
       </section>
 
       {d.activos && config.formato === "conteo" && (() => {
@@ -157,6 +177,42 @@ export default async function ReportePage({ params, searchParams }: { params: Pr
             orden: { fecha: l.fecha, cantidad: l.cantidad, precio: l.precioConIva, total: l.total },
             filtros: { proveedor: l.proveedor, categoria: l.categoriaNombre ?? "Sin categoría", fuente: l.fuente },
           }))}
+        />
+      </>)}
+
+      {d.formulario && (<>
+        <Tabla
+          id="reporte-formulario1-vista"
+          columnas={[
+            { clave: "ingreso", titulo: "Fecha ingreso" }, { clave: "producto", titulo: "Producto" }, { clave: "factura", titulo: "Factura" },
+            { clave: "entra", titulo: "Ingreso", alinear: "derecha" }, { clave: "sale", titulo: "Salida", alinear: "derecha" }, { clave: "salidaF", titulo: "Fecha salida" },
+            { clave: "saldo", titulo: "Saldo", alinear: "derecha" }, { clave: "encargado", titulo: "Encargado", oculta: true }, { clave: "recibido", titulo: "Recibido / informó", oculta: true },
+          ]}
+          filtros={[{ clave: "producto", titulo: "Producto" }]}
+          filas={d.formulario.map((f, i) => ({
+            id: i,
+            celdas: {
+              ingreso: fecha(f.fechaIngreso) ?? { vacio: true }, producto: f.producto, factura: f.factura ?? { vacio: true },
+              entra: f.ingreso === null ? { vacio: true } : cantidad(f.ingreso), sale: f.salida === null ? { vacio: true } : cantidad(f.salida),
+              salidaF: fecha(f.fechaSalida) ?? { vacio: true }, saldo: cantidad(f.saldo), encargado: f.encargado ?? { vacio: true }, recibido: f.recibido ?? { vacio: true },
+            },
+            orden: { ingreso: f.fechaIngreso ?? f.fechaSalida, saldo: f.saldo },
+            filtros: { producto: f.producto.split(" — ")[0] },
+          }))}
+        />
+        <h2 className="mb-3 mt-8 text-xl font-semibold">Formularios generados</h2>
+        <Tabla
+          id="formularios-generados"
+          columnas={[{ clave: "consecutivo", titulo: "Consecutivo" }, { clave: "periodo", titulo: "Período" }, { clave: "quien", titulo: "Generado por" }, { clave: "cuando", titulo: "Fecha" }]}
+          filas={d.historial.map((g) => ({
+            id: g.id,
+            celdas: {
+              consecutivo: { texto: `#${String(g.numero).padStart(3, "0")}-${g.anio}`, href: `/portal/archivos/${g.archivo_id}` },
+              periodo: `${fecha(g.desde)} al ${fecha(g.hasta)}`, quien: g.quien ?? { vacio: true }, cuando: fechaHora(g.generado_en),
+            },
+            orden: { cuando: String(g.generado_en) },
+          }))}
+          vacio={<Vacio titulo="Todavía no se ha generado ningún formulario oficial." />}
         />
       </>)}
 

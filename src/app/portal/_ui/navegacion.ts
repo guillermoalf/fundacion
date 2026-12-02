@@ -28,6 +28,7 @@ export const MENU: SeccionMenu[] = [
       { href: "/portal/compras", etiqueta: "Compras" },
       { href: "/portal/proveedores", etiqueta: "Proveedores" },
       { href: "/portal/inventario", etiqueta: "Inventario" },
+      { href: "/portal/inventario/conteo", etiqueta: "Conteo semanal" },
       { href: "/portal/inventario/productos", etiqueta: "Productos" },
       { href: "/portal/inventario/categorias", etiqueta: "Categorías de inventario" },
     ] },

@@ -6,6 +6,10 @@ import { redirect } from "next/navigation";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { ejecutar, ErrorUsuario, texto, textoObligatorio, type Resultado } from "@/lib/portal/acciones";
 import { normalizarConfig, tipoReporte } from "@/lib/reportes/activos";
+import { armarFormulario1 } from "@/lib/portal/reportes";
+import { generarFormulario1 } from "@/lib/export/controlInventario";
+import { rutaArchivo } from "@/lib/portal/archivos";
+import { hoyCR } from "@/lib/portal/formato";
 
 type R = Resultado | null;
 const SIN_PERMISO = "Solo la dirección puede crear o cambiar reportes.";
@@ -126,4 +130,33 @@ export async function quitarCategoria(tipo: "activo" | "producto", clave: string
     if (!r) throw new ErrorUsuario(SIN_PERMISO_CAT);
     return {};
   });
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * Genera el Formulario N.º 1 oficial del período con el siguiente consecutivo del año (#001-2026…) y guarda una copia
+ * del Excel entregado (historial). Las descargas normales son vistas previas sin consecutivo.
+ */
+export async function generarFormularioOficial(reporteId: string, desde: string, hasta: string): Promise<Resultado<{ archivo: string; consecutivo: string }>> {
+  const { consultar } = await obtenerSesion();
+  const r = await ejecutar(async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta) || hasta < desde) throw new ErrorUsuario("Revise las fechas del período.");
+    return consultar(async (tx) => {
+      const rep = await tx.selectFrom("reportes").select(["nombre", "tipo", "config"]).where("id", "=", reporteId).executeTakeFirst();
+      if (!rep) throw new ErrorUsuario("El reporte no existe.");
+      const c = normalizarConfig(rep.config);
+      if (rep.tipo !== "inventario" || c.formatoInventario !== "formulario1") throw new ErrorUsuario("Este reporte no es un Formulario N.º 1.");
+      const anio = Number(hoyCR().slice(0, 4));
+      const numero = Number((await sql<{ n: number }>`select siguiente_consecutivo(${anio}) as n`.execute(tx)).rows[0].n);
+      const consecutivo = `#${String(numero).padStart(3, "0")}-${anio}`;
+      const buf = await generarFormulario1({ variante: c.varianteFormulario, consecutivo, filas: await armarFormulario1(tx, c, desde, hasta) });
+      const nombre = `Formulario_1_${consecutivo.slice(1)}_${desde}_${hasta}.xlsx`;
+      const archivo = await tx.insertInto("archivos").values({ nombre, tipo: XLSX, tamano: buf.length, contenido: buf }).returning("id").executeTakeFirstOrThrow();
+      await tx.insertInto("formularios_generados").values({ reporte_id: reporteId, anio, numero, desde, hasta, archivo_id: archivo.id }).execute();
+      return { archivo: rutaArchivo(archivo.id), consecutivo };
+    });
+  });
+  if (r.ok) revalidatePath(`/portal/reportes/${reporteId}`);
+  return r;
 }
