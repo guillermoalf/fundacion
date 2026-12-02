@@ -35,12 +35,17 @@ export type ConfigReporte = {
   categoriasProducto: string[];
   /** compras: cómo se divide el Excel */
   agruparCompras: "proveedor" | "categoria" | "ninguno";
+  /** inventario: «resumen» por producto o «formulario1» = Formulario N.º 1 (JPS), con consecutivo al generarlo */
+  formatoInventario: "resumen" | "formulario1";
+  /** Formulario N.º 1: columnas de alimentos (nombre y fecha) o de aseo (firmas) */
+  varianteFormulario: "alimentos" | "aseo";
 };
 
 export const CONFIG_INICIAL: ConfigReporte = {
   titulo: "Auxiliar de activos fijos", programa: "Fundación Creciendo Feliz ABC", fuentes: [], montoMinimo: { tipo: "ninguno" }, montoBase: "unidad",
   agrupar: "ubicacion", ubicaciones: [], categorias: [], adquiridoDesde: null, adquiridoHasta: null, estados: [], incluirBajas: false,
   buscar: "", formato: "auxiliar", proveedores: [], categoriasProducto: [], agruparCompras: "proveedor",
+  formatoInventario: "resumen", varianteFormulario: "alimentos",
 };
 
 const fecha = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
@@ -73,6 +78,8 @@ export function normalizarConfig(v: unknown): ConfigReporte {
     proveedores: numeros(o.proveedores),
     categoriasProducto: textos(o.categoriasProducto),
     agruparCompras: o.agruparCompras === "categoria" || o.agruparCompras === "ninguno" ? o.agruparCompras : "proveedor",
+    formatoInventario: o.formatoInventario === "formulario1" ? "formulario1" : "resumen",
+    varianteFormulario: o.varianteFormulario === "aseo" ? "aseo" : "alimentos",
   };
 }
 

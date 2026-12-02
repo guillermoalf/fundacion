@@ -79,12 +79,32 @@ export default function FormularioReporte({ v, fuentes, ubicaciones, categorias,
         </div>
       )}
 
-      {tipo === "inventario" && (
+      {tipo === "inventario" && (<>
+        <fieldset className="space-y-2">
+          <legend className={estiloEtiqueta}>Formato</legend>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {radio("formatoInventario", "formulario1", c.formatoInventario, "Formulario N.º 1 (JPS), con consecutivo", () => poner({ formatoInventario: "formulario1", fuentes: c.fuentes.length ? c.fuentes : ["JPS"] }))}
+            {radio("formatoInventario", "resumen", c.formatoInventario, "Resumen por producto (control interno)", () => poner({ formatoInventario: "resumen" }))}
+          </div>
+        </fieldset>
+        {c.formatoInventario === "formulario1" && (
+          <fieldset className="space-y-2">
+            <legend className={estiloEtiqueta}>Columnas del formulario</legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {radio("varianteFormulario", "alimentos", c.varianteFormulario, "Alimentos (nombre y fecha de recibido)", () => poner({ varianteFormulario: "alimentos" }))}
+              {radio("varianteFormulario", "aseo", c.varianteFormulario, "Aseo (espacios para firmas)", () => poner({ varianteFormulario: "aseo" }))}
+            </div>
+          </fieldset>
+        )}
         <div className="grid gap-6 lg:grid-cols-2">
-          <Marcas titulo="Categorías" ayuda="Sin marcar = todas." ops={categoriasProducto} sel={c.categoriasProducto} cambiar={(x) => poner({ categoriasProducto: x as string[] })}
+          <Marcas titulo="Categorías" ayuda={c.formatoInventario === "formulario1" ? "Sin marcar = las de alimentos o de aseo (según Inventario → Categorías)." : "Sin marcar = todas."}
+            ops={categoriasProducto} sel={c.categoriasProducto} cambiar={(x) => poner({ categoriasProducto: x as string[] })}
             extra={<GestorCategorias tipo="producto" ops={categoriasProducto} />} />
+          {c.formatoInventario === "formulario1" && (
+            <Marcas titulo="Fondo del formulario" ayuda="Las compras hechas con otro fondo salen marcadas en la columna de factura." ops={fuentes} sel={c.fuentes} cambiar={(x) => poner({ fuentes: x as string[] })} />
+          )}
         </div>
-      )}
+      </>)}
 
       {tipo === "activos" && (<>
       <fieldset className="space-y-2">

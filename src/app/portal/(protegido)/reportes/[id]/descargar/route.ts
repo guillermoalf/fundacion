@@ -3,7 +3,8 @@ import { obtenerUsuario } from "@/lib/portal/sesion";
 import { XLSX_MIME } from "@/lib/export/auxiliarPani";
 import { generarReporteActivos } from "@/lib/export/reporteActivos";
 import { generarReporteTabla } from "@/lib/export/reporteTabla";
-import { armarReporte, comprasParaReporte, inventarioParaReporte, periodo } from "@/lib/portal/reportes";
+import { armarFormulario1, armarReporte, comprasParaReporte, inventarioParaReporte, periodo } from "@/lib/portal/reportes";
+import { generarFormulario1 } from "@/lib/export/controlInventario";
 import { fecha } from "@/lib/portal/formato";
 import { ESTADOS_ACTIVO } from "@/lib/portal/catalogos";
 import { conteoActivos, ESTADOS_CONTEO, normalizarConfig, tipoReporte } from "@/lib/reportes/activos";
@@ -44,6 +45,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return { buf, archivo: nombreArchivo(r.nombre, `${p.desde}_${p.hasta}`) };
     }
 
+    if (tipo === "inventario" && c.formatoInventario === "formulario1") {
+      const buf = await generarFormulario1({ variante: c.varianteFormulario, consecutivo: "(vista previa)", filas: await armarFormulario1(tx, c, p.desde, p.hasta) });
+      return { buf, archivo: nombreArchivo(`${r.nombre}_vista_previa`, `${p.desde}_${p.hasta}`) };
+    }
     if (tipo === "inventario") {
       const inv = await inventarioParaReporte(tx, p.hasta);
       const filas = resumenInventario(inv.productos, inv.movs, c, p.desde, p.hasta);

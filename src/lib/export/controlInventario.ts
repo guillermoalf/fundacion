@@ -18,6 +18,8 @@ export type MovimientoInv = {
   motivo?: string | null;
   factura?: string | null;
   registrado_por?: string | null;
+  /** fondo de la compra (solo entradas por compra) */
+  fuente?: string | null;
 };
 export type ProductoInv = { id: number; nombre: string; unidad: string };
 
@@ -38,11 +40,12 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const fechaCR = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`;
 
 /**
- * Filas del mes "YYYY-MM" en orden de fecha. Primero el saldo que traía cada producto del mes anterior;
- * después cada entrada, salida o merma con el saldo del producto después de ese movimiento.
+ * Filas del período (desde–hasta, p. ej. un mes o una semana) en orden de fecha. Primero el saldo que traía cada
+ * producto; después cada entrada, salida o merma con el saldo del producto después de ese movimiento.
+ * `fondos`: si se indican (p. ej. ["JPS"]), las compras hechas con otro fondo salen marcadas en la columna de factura.
  */
-export function filasFormulario1(productos: ProductoInv[], movs: MovimientoInv[], mes: string): FilaFormulario1[] {
-  const inicio = `${mes}-01`;
+export function filasFormulario1(productos: ProductoInv[], movs: MovimientoInv[], desde: string, hasta: string, fondos: string[] = []): FilaFormulario1[] {
+  const inicio = desde;
   const saldo = new Map<number, number>();
   for (const m of movs.filter((x) => x.fecha < inicio)) saldo.set(m.producto_id, r3((saldo.get(m.producto_id) ?? 0) + signo(m.tipo) * m.cantidad));
   const nombre = new Map(productos.map((p) => [p.id, `${p.nombre} (${p.unidad})`]));
@@ -51,7 +54,7 @@ export function filasFormulario1(productos: ProductoInv[], movs: MovimientoInv[]
     .filter((p) => (saldo.get(p.id) ?? 0) !== 0)
     .map((p) => ({ fechaIngreso: inicio, producto: nombre.get(p.id)!, factura: "Saldo anterior", ingreso: null, salida: null, fechaSalida: null, saldo: saldo.get(p.id)!, encargado: null, recibido: null }));
 
-  const delMes = movs.filter((m) => m.fecha.startsWith(mes) && nombre.has(m.producto_id)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const delMes = movs.filter((m) => m.fecha >= desde && m.fecha <= hasta && nombre.has(m.producto_id)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   for (const m of delMes) {
     const s = r3((saldo.get(m.producto_id) ?? 0) + signo(m.tipo) * m.cantidad);
     saldo.set(m.producto_id, s);
@@ -59,7 +62,7 @@ export function filasFormulario1(productos: ProductoInv[], movs: MovimientoInv[]
     filas.push({
       fechaIngreso: entra ? m.fecha : null,
       producto: m.tipo === "merma" ? `${nombre.get(m.producto_id)} — merma${m.motivo ? `: ${m.motivo}` : ""}` : nombre.get(m.producto_id)!,
-      factura: entra ? (m.factura ?? m.motivo ?? null) : null,
+      factura: entra ? (m.factura ? `${m.factura}${fondos.length && m.fuente && !fondos.includes(m.fuente) ? ` (fondo ${m.fuente})` : ""}` : (m.motivo ?? null)) : null,
       ingreso: entra ? m.cantidad : null,
       salida: entra ? null : m.cantidad,
       fechaSalida: entra ? null : m.fecha,
@@ -84,7 +87,8 @@ const AZUL_ENCABEZADO = "FF95B3D7";
 
 export async function generarFormulario1(opts: {
   variante: VarianteFormulario1;
-  mes: string;
+  /** p. ej. «#001-2026»; en las vistas previas, «(vista previa)» */
+  consecutivo: string;
   filas: FilaFormulario1[];
   organizacion?: string;
 }): Promise<Buffer> {
@@ -103,7 +107,7 @@ export async function generarFormulario1(opts: {
   ws.getCell("B8").value = "CONTROL DE INVENTARIOS MENSUAL";
   ws.mergeCells("H8:I8");
   ws.getCell("H8").value = "CONSECUTIVO ";
-  ws.getCell("J8").value = `#${opts.mes.slice(5, 7).padStart(3, "0")}-${opts.mes.slice(0, 4)}`;
+  ws.getCell("J8").value = opts.consecutivo;
   for (const c of ["B5", "B6", "B8", "H8", "J8"]) ws.getCell(c).font = negrita;
 
   const enc = ws.getRow(10);
