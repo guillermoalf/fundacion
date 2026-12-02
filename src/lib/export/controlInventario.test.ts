@@ -47,6 +47,9 @@ describe("Formulario N.º 1 (control de inventarios mensual)", () => {
       expect(ws.getCell("B5").value).toBe("FORMULARIO NO.1");
       expect(ws.getCell("B8").value).toBe("CONTROL DE INVENTARIOS MENSUAL");
       expect(ws.getCell("J8").value).toBe("#011-2026");
+      // fila 12 = entrada F-77 del 02/11: cantidad de ingreso y, en alimentos, fecha de recibido = fecha de la entrada
+      expect(ws.getCell("E12").value).toBe(25);
+      expect(ws.getCell("J12").value).toBe(variante === "alimentos" ? "02/11/2026" : null);
       expect(ws.getCell("B10").value).toBe("FECHA INGRESO");
       expect(ws.getCell("I10").value).toBe(variante === "alimentos" ? "NOMBRE ENCARGADO DE BODEGA" : "FIRMA DE ENCARGADO DE BODEGA");
       expect(ws.getCell("C12").value).toBe("Arroz (kg)");
