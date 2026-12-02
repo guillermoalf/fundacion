@@ -129,7 +129,8 @@ export async function generarFormulario1(opts: {
       fila.values = [
         null, f.fechaIngreso ? fechaCR(f.fechaIngreso) : null, f.producto, f.factura, f.ingreso, f.salida, f.fechaSalida ? fechaCR(f.fechaSalida) : null, f.saldo,
         opts.variante === "alimentos" ? f.encargado : null,
-        opts.variante === "alimentos" ? (f.fechaSalida ? fechaCR(f.fechaSalida) : null) : null,
+        // Fecha de recibido: la de la entrada (compra) o la de la salida, según el movimiento.
+        opts.variante === "alimentos" ? (f.ingreso !== null && f.fechaIngreso ? fechaCR(f.fechaIngreso) : f.fechaSalida ? fechaCR(f.fechaSalida) : null) : null,
       ];
     }
     for (let c = 2; c <= 10; c++) {
