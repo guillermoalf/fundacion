@@ -36,7 +36,7 @@ export default async function NuevaCompraPage() {
           fuentes={c.fuentes.map((f) => ({ valor: f.id, texto: `${f.codigo} · ${f.nombre}` }))}
           productos={c.productos}
           ubicaciones={c.ubicaciones.map((u) => ({ valor: u.id, texto: u.nombre }))}
-          categoriasProducto={c.categoriasProducto.map((x) => ({ valor: x.codigo, texto: x.nombre }))}
+          categoriasProducto={c.categoriasProducto.map((x) => ({ valor: x.codigo, texto: x.nombre, unidades: x.unidades }))}
           categorias={c.categorias.map((x) => ({ valor: x.id, texto: `${x.nombre} (${Number(x.tasa_anual)} %)` }))}
         />
       </div>

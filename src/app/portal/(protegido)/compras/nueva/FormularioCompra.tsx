@@ -6,8 +6,10 @@ import { estiloBoton, estiloEtiqueta, estiloInput } from "../../../_ui/estilos";
 import { colones } from "@/lib/portal/formato";
 import { leerFacturaXml, registrarCompra, type LineaCompra } from "../acciones";
 import { sugerirCategoriaProducto } from "../../inventario/datos";
+import { normalizarUnidad, unidadesDe } from "@/lib/portal/unidades";
 
 type Opcion = { valor: number | string; texto: string };
+type OpcionCategoria = Opcion & { unidades?: string[] | null };
 type Producto = { id: number; nombre: string; unidad: string };
 type Linea = LineaCompra & { nuevo_nombre?: string; nuevo_unidad?: string };
 
@@ -21,7 +23,7 @@ const aNumero = (s: string) => {
 
 function LineaFormulario({ l, i, cambiar, quitar, productos, ubicaciones, categorias, categoriasProducto, misma }: {
   l: Linea; i: number; cambiar: (c: Partial<Linea>) => void; quitar?: () => void;
-  productos: Producto[]; ubicaciones: Opcion[]; categorias: Opcion[]; categoriasProducto: Opcion[];
+  productos: Producto[]; ubicaciones: Opcion[]; categorias: Opcion[]; categoriasProducto: OpcionCategoria[];
   /** «Misma categoría para todas»: la casilla va en la primera línea con producto nuevo; las demás la heredan. */
   misma?: { tipo: "casilla"; marcada: boolean; cambiar: (v: boolean) => void } | { tipo: "heredada"; de: number };
 }) {
@@ -74,7 +76,7 @@ function LineaFormulario({ l, i, cambiar, quitar, productos, ubicaciones, catego
                 onChange={(e) => {
                   const p = productos.find((x) => String(x.id) === e.target.value);
                   cambiar({ producto_id: e.target.value, ...(p ? { unidad: p.unidad } : {}), ...(e.target.value === "nuevo" ? {
-                    nuevo_nombre: l.nuevo_nombre ?? l.descripcion, nuevo_unidad: l.nuevo_unidad ?? l.unidad,
+                    nuevo_nombre: l.nuevo_nombre ?? l.descripcion, nuevo_unidad: l.nuevo_unidad ?? normalizarUnidad(l.unidad) ?? "",
                     nuevo_categoria: l.nuevo_categoria || sugerirCategoriaProducto(`${l.nuevo_nombre ?? ""} ${l.descripcion}`, categoriasProducto.map((c) => String(c.valor))) || "",
                   } : {}) });
                 }}>
@@ -87,7 +89,15 @@ function LineaFormulario({ l, i, cambiar, quitar, productos, ubicaciones, catego
             {l.producto_id === "nuevo" && (
               <div className="grid gap-3 rounded-xl bg-white p-3 sm:col-span-4 sm:grid-cols-3">
                 {campo("nuevo_nombre", "Nombre del producto nuevo")}
-                {campo("nuevo_unidad", "Unidad (kg, litro, paquete…)")}
+                {(() => {
+                  // La unidad del producto nuevo se escoge de las de su categoría (la de la factura, p. ej. «Unid», ya viene convertida).
+                  const permitidas = unidadesDe(categoriasProducto.find((c) => String(c.valor) === l.nuevo_categoria)?.unidades);
+                  return (
+                    <div className={l.nuevo_unidad && permitidas.includes(l.nuevo_unidad) ? "" : "rounded-xl ring-2 ring-amber-400 ring-offset-2"}>
+                      {sel("nuevo_unidad", "Unidad en el inventario", permitidas.map((u) => ({ valor: u, texto: u })), "Elija…")}
+                    </div>
+                  );
+                })()}
                 {misma?.tipo === "heredada" ? (
                   <div className="space-y-1.5">
                     <span className={estiloEtiqueta}>Categoría en el inventario</span>
@@ -129,7 +139,7 @@ function LineaFormulario({ l, i, cambiar, quitar, productos, ubicaciones, catego
 }
 
 export default function FormularioCompra({ proveedores, fuentes, productos, ubicaciones, categorias, categoriasProducto, hoy }: {
-  proveedores: Opcion[]; fuentes: Opcion[]; productos: Producto[]; ubicaciones: Opcion[]; categorias: Opcion[]; categoriasProducto: Opcion[]; hoy: string;
+  proveedores: Opcion[]; fuentes: Opcion[]; productos: Producto[]; ubicaciones: Opcion[]; categorias: Opcion[]; categoriasProducto: OpcionCategoria[]; hoy: string;
 }) {
   const [estado, accion, pendiente] = useActionState(registrarCompra, null);
   const [lineas, setLineas] = useState<Linea[]>([nueva()]);
@@ -166,7 +176,7 @@ export default function FormularioCompra({ proveedores, fuentes, productos, ubic
       return {
         tipo: "consumible", descripcion: l.detalle, cantidad: String(l.cantidad), unidad: l.unidad, precio: String(l.precioUnitario), iva: String(l.impuesto),
         // Todo entra como inventario: la persona marca como activo lo que no es perecedero (mueble, equipo, útiles…).
-        ...(prod ? { producto_id: String(prod) } : { producto_id: "nuevo", nuevo_nombre: l.detalle, nuevo_unidad: l.unidad, nuevo_categoria: sugerirCategoriaProducto(l.detalle, categoriasProducto.map((c) => String(c.valor))) ?? "" }),
+        ...(prod ? { producto_id: String(prod) } : { producto_id: "nuevo", nuevo_nombre: l.detalle, nuevo_unidad: normalizarUnidad(l.unidad) ?? "", nuevo_categoria: sugerirCategoriaProducto(l.detalle, categoriasProducto.map((c) => String(c.valor))) ?? "" }),
       };
     }));
     setAvisoXml(`Se leyó la factura ${f.consecutivo ?? ""} de ${f.emisor.nombre}${f.moneda !== "CRC" ? ` (en ${f.moneda}, convertida a colones con el tipo de cambio ${f.tipoCambio})` : ""}: revise cada línea y márquela como inventario, activo o servicio.`);

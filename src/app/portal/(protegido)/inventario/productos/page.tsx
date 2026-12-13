@@ -1,3 +1,4 @@
+import { unidadPorRevisar } from "@/lib/portal/unidades";
 import type { Metadata } from "next";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { cantidad } from "@/lib/portal/formato";
@@ -23,6 +24,7 @@ export default async function ProductosPage() {
     proveedores: await tx.selectFrom("proveedores").select(["id", "nombre"]).where("activo", "=", true).orderBy(alfa("nombre")).execute(),
   }));
   const nombreCat = new Map(cats.map((c) => [c.codigo, c.nombre]));
+  const unidadesCat = new Map(cats.map((c) => [c.codigo, c.unidades]));
   return (
     <>
       <Encabezado migas={[{ etiqueta: "Inventario", href: "/portal/inventario" }, { etiqueta: "Productos" }]} titulo="Productos" descripcion="Lo que se lleva en inventario. Para dejar de usar uno, márquelo inactivo (no se borra)." />
@@ -35,19 +37,19 @@ export default async function ProductosPage() {
             { clave: "ultimoProveedor", titulo: "Último proveedor", oculta: true },
             { clave: "ultima", titulo: "Última compra", oculta: true },
           ]}
-          filtros={[{ clave: "categoria", titulo: "Categoría" }, { clave: "estado", titulo: "Estado" }, { clave: "proveedor", titulo: "Proveedor habitual" }]}
+          filtros={[{ clave: "categoria", titulo: "Categoría" }, { clave: "estado", titulo: "Estado" }, { clave: "proveedor", titulo: "Proveedor habitual" }, { clave: "unidad", titulo: "Unidad" }]}
           filas={productos.map((p) => ({
             id: p.id,
             href: `/portal/inventario/productos/${p.id}`,
             celdas: {
-              nombre: p.nombre, categoria: (nombreCat.get(p.categoria) ?? p.categoria), unidad: p.unidad, minimo: cantidad(p.stock_minimo)!,
+              nombre: p.nombre, categoria: (nombreCat.get(p.categoria) ?? p.categoria), unidad: unidadPorRevisar(p.unidad, unidadesCat.get(p.categoria)) ? { texto: `${p.unidad} · por revisar`, tono: "ambar" } : p.unidad, minimo: cantidad(p.stock_minimo)!,
               proveedor: p.proveedor ?? { vacio: true }, estado: p.activo ? { texto: "Activo", tono: "verde" } : { texto: "Inactivo", tono: "gris" },
               precio: celdaPrecio(precios.get(p.id)),
               ultimoProveedor: precios.get(p.id)?.ultimo.proveedor ?? { vacio: true },
               ultima: fecha(precios.get(p.id)?.ultimo.fecha) ?? { vacio: true },
             },
             orden: { minimo: Number(p.stock_minimo), precio: precios.get(p.id)?.ultimo.conIva ?? null, ultima: precios.get(p.id)?.ultimo.fecha ?? null },
-            filtros: { categoria: (nombreCat.get(p.categoria) ?? p.categoria), estado: p.activo ? "Activo" : "Inactivo", proveedor: p.proveedor ?? "Sin definir" },
+            filtros: { categoria: (nombreCat.get(p.categoria) ?? p.categoria), estado: p.activo ? "Activo" : "Inactivo", proveedor: p.proveedor ?? "Sin definir", unidad: unidadPorRevisar(p.unidad, unidadesCat.get(p.categoria)) ? "Por revisar" : p.unidad },
           }))}
         />
         {puedeEscribir && (

@@ -14,7 +14,8 @@ export const metadata: Metadata = { title: "Conteo semanal" };
 const GRUPO: Record<string, string> = { alimentos: "Alimentos", aseo: "Limpieza", ninguno: "Otros" };
 
 /** Conteo semanal por teléfono: la dirección digita cuánto queda; la diferencia entra como consumo. */
-export default async function ConteoInventarioPage() {
+export default async function ConteoInventarioPage({ searchParams }: { searchParams: Promise<{ eliminado?: string }> }) {
+  const { eliminado } = await searchParams;
   const { consultar, puedeEscribir } = await obtenerSesion();
   if (!puedeEscribir) return <SinPermiso que="registrar conteos de inventario" />;
   const hoy = hoyCR();
@@ -36,6 +37,7 @@ export default async function ConteoInventarioPage() {
   return (
     <>
       <Encabezado migas={[{ etiqueta: "Inventario", href: "/portal/inventario" }, { etiqueta: "Conteo semanal" }]} titulo="Conteo semanal" />
+      {eliminado && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">Conteo eliminado: el inventario volvió a como estaba antes de ese conteo.</p>}
       <section className={`${estiloTarjeta} mb-8`}>
         <FormularioConteo productos={productos} grupos={grupos} personas={d.personas} hoy={hoy} />
       </section>
@@ -43,12 +45,15 @@ export default async function ConteoInventarioPage() {
       <Tabla
         id="conteos-inventario"
         columnas={[{ clave: "fecha", titulo: "Fecha" }, { clave: "informo", titulo: "Informó" }, { clave: "productos", titulo: "Productos contados", alinear: "derecha" },
-          { clave: "ajustes", titulo: "Con más de lo registrado", alinear: "derecha" }, { clave: "quien", titulo: "Digitó", ocultarEnMovil: true }]}
+          { clave: "ajustes", titulo: "Con más de lo registrado", alinear: "derecha" }, { clave: "quien", titulo: "Digitó", ocultarEnMovil: true },
+          { clave: "reporte", titulo: "" }]}
         filas={d.conteos.map((c) => ({
           id: c.id,
+          href: `/portal/inventario/conteo/${c.id}`,
           celdas: {
             fecha: fecha(c.fecha), informo: c.informado_por ?? { vacio: true }, productos: c.productos,
             ajustes: c.ajustes ? { texto: String(c.ajustes), tono: "ambar" } : "—", quien: c.quien ?? { vacio: true },
+            reporte: { texto: "Ver reporte", href: `/portal/inventario/conteo/${c.id}` },
           },
           orden: { fecha: c.fecha, productos: c.productos, ajustes: c.ajustes },
         }))}

@@ -7,6 +7,7 @@ import { casilla, ejecutar, ErrorUsuario, entero, numero, texto, textoObligatori
 import { hoyCR } from "@/lib/portal/formato";
 import { sql } from "kysely";
 import { movimientoPorConteo } from "@/lib/calculos/inventario";
+import { normalizarUnidad, UNIDADES } from "@/lib/portal/unidades";
 
 type R = Resultado | null;
 
@@ -46,7 +47,7 @@ function datosProducto(f: FormData) {
   return {
     nombre: textoObligatorio(f, "nombre", "el nombre del producto"),
     categoria: textoObligatorio(f, "categoria", "la categoría"),
-    unidad: textoObligatorio(f, "unidad", "la unidad (kg, litro, paquete…)"),
+    unidad: normalizarUnidad(texto(f, "unidad")) ?? (() => { throw new ErrorUsuario("Escoja la unidad de la lista."); })(),
     proveedor_habitual_id: entero(f, "proveedor_habitual_id"),
     stock_minimo: minimo,
   };
@@ -83,7 +84,9 @@ export async function editarProducto(_: R, f: FormData): Promise<R> {
 function datosCategoria(f: FormData) {
   const reporte = textoObligatorio(f, "reporte", "en cuál reporte sale");
   if (!["alimentos", "aseo", "ninguno"].includes(reporte)) throw new ErrorUsuario("Elija un reporte de la lista.");
-  return { nombre: textoObligatorio(f, "nombre", "el nombre de la categoría"), reporte };
+  // Unidades que ofrece la categoría: ninguna marcada o todas = todas (null).
+  const unidades = f.getAll("unidades").map(String).filter((u) => (UNIDADES as readonly string[]).includes(u));
+  return { nombre: textoObligatorio(f, "nombre", "el nombre de la categoría"), reporte, unidades: unidades.length && unidades.length < UNIDADES.length ? unidades : null };
 }
 
 const SIN_PERMISO_CATEGORIAS = "Solo la dirección puede cambiar las categorías.";
@@ -188,6 +191,21 @@ export async function eliminarProducto(_: R, f: FormData): Promise<R> {
   if (r.ok) {
     revalidatePath("/portal/inventario", "layout");
     redirect(reemplazo ? `/portal/inventario/productos/${reemplazo}?guardado=1` : "/portal/inventario/productos");
+  }
+  return r;
+}
+
+/** Elimina un conteo semanal y deshace lo que cambió (solo dirección y superadmin; lo decide la base). */
+export async function eliminarConteoInventario(id: string): Promise<Resultado> {
+  const { consultar } = await obtenerSesion();
+  const r = await ejecutar(async () => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ErrorUsuario("Conteo no válido.");
+    await consultar((tx) => sql`select eliminar_conteo_inventario(${id}::uuid)`.execute(tx));
+    return {};
+  });
+  if (r.ok) {
+    revalidatePath("/portal/inventario", "layout");
+    redirect("/portal/inventario/conteo?eliminado=1");
   }
   return r;
 }

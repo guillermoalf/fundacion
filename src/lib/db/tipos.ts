@@ -159,6 +159,7 @@ export interface CategoriasProducto {
   nombre: string;
   orden: Generated<number>;
   reporte: Generated<string>;
+  unidades: string[] | null;
 }
 
 export interface CompraArchivos {
