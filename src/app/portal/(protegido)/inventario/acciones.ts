@@ -171,3 +171,23 @@ export async function registrarConteoInventario(_: R, f: FormData): Promise<R> {
   if (r.ok) revalidatePath("/portal/inventario", "layout");
   return r;
 }
+
+/**
+ * Elimina un producto (solo Dirección y superadmin; lo decide eliminar_producto() en la base). Si tiene compras,
+ * pasan con sus movimientos al producto que se escoja (p. ej. un repetido creado por la factura electrónica).
+ */
+export async function eliminarProducto(_: R, f: FormData): Promise<R> {
+  const { consultar } = await obtenerSesion();
+  const id = entero(f, "id");
+  const reemplazo = entero(f, "reemplazo");
+  const r = await ejecutar(async () => {
+    if (!id) throw new ErrorUsuario("Falta el producto.");
+    await consultar((tx) => sql`select eliminar_producto(${id}::int, ${reemplazo}::int)`.execute(tx));
+    return {};
+  });
+  if (r.ok) {
+    revalidatePath("/portal/inventario", "layout");
+    redirect(reemplazo ? `/portal/inventario/productos/${reemplazo}?guardado=1` : "/portal/inventario/productos");
+  }
+  return r;
+}

@@ -386,7 +386,7 @@ Main tables (all created by migrations in `db/migrations/`; generated types in `
 ## 10. Gotchas & conventions (read before changing anything)
 
 **Business rules (non-negotiable; full list in `AGENTS.md`):**
-1. **Never DELETE.** Use statuses (`dado_de_baja`, `anulada`, `activo = false`). New tables need: RLS, the audit trigger, the no-delete trigger and a pgTAP test. New lock triggers must allow `correccion_autorizada()`.
+1. **Never DELETE** (only exception: products, via `eliminar_producto()`, Dirección/superadmin). Use statuses (`dado_de_baja`, `anulada`, `activo = false`). New tables need: RLS, the audit trigger, the no-delete trigger and a pgTAP test. New lock triggers must allow `correccion_autorizada()`.
 2. **Every query goes through `conUsuario()` / `obtenerSesion().consultar`.** Never import `@/lib/db/conexion` or `pg` in `src/`; ESLint blocks it. Allowed exceptions: Better Auth, the kiosk and `scripts/`.
 3. **Permissions only in RLS.** UI flags (`esAdmin`, …) are cosmetic.
 4. **Calculations only in `src/lib/calculos`**, with their SQL mirror kept in parity. Never compute depreciation, aguinaldo or payroll charges inside components.

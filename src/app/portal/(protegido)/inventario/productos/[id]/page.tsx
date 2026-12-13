@@ -14,6 +14,7 @@ import { variacion } from "@/lib/calculos/precios";
 import { categoriasProducto } from "@/lib/portal/catalogos";
 import { opcionesCategoria } from "../../datos";
 import { alfa } from "@/lib/db/orden";
+import EliminarProducto from "./Eliminar";
 
 export const metadata: Metadata = { title: "Producto" };
 const TIPO = { entrada: ["Entrada", "verde"], salida: ["Salida", "azul"], merma: ["Merma", "rojo"], ajuste: ["Ajuste", "gris"] } as const;
@@ -21,7 +22,7 @@ const TIPO = { entrada: ["Entrada", "verde"], salida: ["Salida", "azul"], merma:
 export default async function ProductoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ guardado?: string }> }) {
   const id = Number((await params).id);
   const { guardado } = await searchParams;
-  const { consultar, puedeEscribir } = await obtenerSesion();
+  const { consultar, puedeEscribir, esAdmin } = await obtenerSesion();
   const d = await consultar(async (tx) => {
     const p = await tx.selectFrom("productos").selectAll().where("id", "=", id).executeTakeFirst();
     if (!p) return null;
@@ -29,7 +30,9 @@ export default async function ProductoPage({ params, searchParams }: { params: P
       .select(["m.id", "m.tipo", "m.cantidad", "m.fecha", "m.entregado_a", "m.motivo", "m.fecha_vencimiento", "c.id as compra_id", "c.numero_factura", "l.id as linea_id", "l.tipo as linea_tipo", "l.descripcion as linea_descripcion", "l.cantidad as linea_cantidad"])
       .where("m.producto_id", "=", id).orderBy("m.fecha").orderBy("m.creado_en").execute();
     const proveedores = await tx.selectFrom("proveedores").select(["id", "nombre"]).orderBy(alfa("nombre")).execute();
-    return { p, movs, proveedores, cats: await categoriasProducto(tx), precios: await historialPrecios(tx, id) };
+    const otros = esAdmin ? await tx.selectFrom("productos").select(["id", "nombre", "unidad", "categoria"]).where("id", "<>", id).where("activo", "=", true).orderBy(alfa("nombre")).execute() : [];
+    const conCompras = !!(await tx.selectFrom("compra_lineas").select("id").where("producto_id", "=", id).executeTakeFirst());
+    return { p, movs, proveedores, otros, conCompras, cats: await categoriasProducto(tx), precios: await historialPrecios(tx, id) };
   });
   if (!d) notFound();
   const { p, movs, proveedores } = d;
@@ -131,6 +134,13 @@ export default async function ProductoPage({ params, searchParams }: { params: P
           <section className={estiloTarjeta}>
             <h2 className="mb-4 text-xl font-semibold">Datos del producto</h2>
             <FormularioProducto v={p} categorias={opcionesCategoria(d.cats, p.categoria)} proveedores={proveedores.map((x) => ({ valor: x.id, texto: x.nombre }))} />
+            {esAdmin && (
+              <div className="mt-6 border-t border-slate-100 pt-4">
+                <EliminarProducto id={p.id} nombre={p.nombre} conCompras={d.conCompras}
+                  // los de la misma categoría primero (lo más probable es que el repetido sea de la misma)
+                  otros={[...d.otros].sort((a, b) => Number(b.categoria === p.categoria) - Number(a.categoria === p.categoria)).map((x) => ({ valor: x.id, texto: `${x.nombre} (${x.unidad})` }))} />
+              </div>
+            )}
           </section>
         )}
       </div>
