@@ -10,7 +10,7 @@ insert into perfiles (id, nombre, rol) values
   ('00000000-0000-0000-0000-0000000000e1', 'Directora', 'admin'),
   ('00000000-0000-0000-0000-0000000000e2', 'Coordinación', 'coordinacion');
 insert into proveedores (id, nombre) values (99101, 'Verdulería pgTAP');
-insert into productos (id, nombre, categoria, unidad) values (99101, 'Plátano maduro, fresco o refrigerado', 'frutas_verduras', 'kg'), (99102, 'Plátano maduro', 'frutas_verduras', 'kg'), (99103, 'Producto vacío', 'frutas_verduras', 'kg');
+insert into productos (id, nombre, categoria, unidad) values (99101, 'Plátano maduro, fresco o refrigerado', 'frutas_verduras', 'kilo'), (99102, 'Plátano maduro', 'frutas_verduras', 'kilo'), (99103, 'Producto vacío', 'frutas_verduras', 'kilo');
 insert into compras (id, fecha, fuente_id, numero_factura, proveedor_id, total)
   select '00000000-0000-0000-0000-00000000ff01', current_date, id, 'F-1', 99101, 1000 from fuentes_financiamiento where codigo = 'JPS';
 insert into compra_lineas (id, compra_id, descripcion, cantidad, precio_unitario, producto_id, tipo)

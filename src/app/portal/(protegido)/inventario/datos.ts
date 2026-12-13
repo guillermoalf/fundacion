@@ -1,8 +1,8 @@
 /** Las categorías de productos viven en la tabla `categorias_producto` (editable en Inventario → Categorías). */
-export type CategoriaProducto = { codigo: string; nombre: string; reporte: string; activo: boolean };
+export type CategoriaProducto = { codigo: string; nombre: string; reporte: string; activo: boolean; unidades: string[] | null };
 /** Opciones para un select: solo las activas, más la actual del producto aunque esté desactivada. */
 export const opcionesCategoria = (cats: CategoriaProducto[], actual?: string | null) =>
-  cats.filter((c) => c.activo || c.codigo === actual).map((c) => ({ valor: c.codigo, texto: c.activo ? c.nombre : `${c.nombre} (ya no se usa)` }));
+  cats.filter((c) => c.activo || c.codigo === actual).map((c) => ({ valor: c.codigo, texto: c.activo ? c.nombre : `${c.nombre} (ya no se usa)`, unidades: c.unidades }));
 export const REPORTES_CATEGORIA = {
   alimentos: "Formulario N.º 1 de alimentos",
   aseo: "Formulario N.º 1 de aseo (y control de limpieza)",

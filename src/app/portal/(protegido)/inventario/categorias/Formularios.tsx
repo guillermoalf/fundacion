@@ -5,10 +5,11 @@ import { BotonEnviar, Campo, Casilla, FormularioAccion, MensajeError, Seleccion 
 import { useAvisoResultado } from "../../../_ui/Avisos";
 import { crearCategoria, editarCategoria } from "../acciones";
 import { REPORTES_CATEGORIA } from "../datos";
+import { UNIDADES } from "@/lib/portal/unidades";
 
 const OPCIONES_REPORTE = Object.entries(REPORTES_CATEGORIA).map(([valor, texto]) => ({ valor, texto }));
 
-export function FormularioCategoria({ v }: { v?: { codigo: string; nombre: string; reporte: string; orden: number; activo: boolean } }) {
+export function FormularioCategoria({ v }: { v?: { codigo: string; nombre: string; reporte: string; orden: number; activo: boolean; unidades: string[] | null } }) {
   const [estado, accion, pendiente] = useActionState(v ? editarCategoria : crearCategoria, null);
   useAvisoResultado(estado, v ? "Categoría guardada." : "Categoría agregada.");
   const p = v ? `cat-${v.codigo}-` : "cat-nueva-";
@@ -21,6 +22,19 @@ export function FormularioCategoria({ v }: { v?: { codigo: string; nombre: strin
         {v && <Casilla etiqueta="En uso" name="activo" id={`${p}activo`} defaultChecked={v.activo} />}
         <BotonEnviar variante={v ? "secundario" : "primario"}>{v ? "Guardar" : "Agregar"}</BotonEnviar>
       </div>
+      <details className="sm:col-span-3">
+        <summary className="cursor-pointer text-base font-medium text-sky-700">
+          Unidades: {v?.unidades?.length ? v.unidades.join(", ") : "todas"}
+        </summary>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+          {UNIDADES.map((u) => (
+            <label key={u} className="flex items-center gap-2 text-base">
+              <input type="checkbox" name="unidades" value={u} className="h-4 w-4" defaultChecked={!!v?.unidades?.includes(u)} /> {u}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-sm text-slate-500">Sin marcar ninguna = se ofrecen todas.</p>
+      </details>
       <div className="sm:col-span-3"><MensajeError estado={estado} /></div>
     </FormularioAccion>
   );

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { ejecutar, ErrorUsuario, entero, numero, texto, textoObligatorio, type Resultado } from "@/lib/portal/acciones";
 import { idsArchivos, rutaArchivo } from "@/lib/portal/archivos";
+import { normalizarUnidad } from "@/lib/portal/unidades";
 import { umbralActivo } from "@/lib/portal/catalogos";
 import { leerFacturaElectronica, type FacturaElectronica } from "@/lib/importacion/facturaElectronica";
 import { sql } from "kysely";
@@ -123,7 +124,8 @@ export async function registrarCompra(_: R, f: FormData): Promise<R> {
         let productoId = l.tipo === "consumible" && l.producto_id !== "nuevo" ? Number(l.producto_id) : null;
         if (l.tipo === "consumible" && l.producto_id === "nuevo") {
           const nombre = (l.nuevo_nombre ?? l.descripcion).trim();
-          const unidad = (l.nuevo_unidad ?? l.unidad ?? "unidad").trim() || "unidad";
+          const unidad = normalizarUnidad(l.nuevo_unidad) ?? normalizarUnidad(l.unidad);
+          if (!unidad) throw new ErrorUsuario(`En la línea ${i + 1} escoja la «Unidad en el inventario» del producto nuevo.`);
           const ya = await tx.selectFrom("productos").select("id").where("nombre", "=", nombre).where("unidad", "=", unidad).executeTakeFirst();
           productoId = ya?.id ?? (await tx.insertInto("productos").values({
             nombre, unidad, categoria: (l.nuevo_categoria ?? "otro"), proveedor_habitual_id: proveedor,

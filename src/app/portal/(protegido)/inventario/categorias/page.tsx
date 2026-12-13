@@ -13,7 +13,7 @@ export default async function CategoriasPage() {
   const { consultar, esAdmin } = await obtenerSesion();
   const cats = await consultar(async (tx) => {
     const lista = await tx.selectFrom("categorias_producto as c")
-      .select((eb) => ["c.codigo", "c.nombre", "c.reporte", "c.orden", "c.activo",
+      .select((eb) => ["c.codigo", "c.nombre", "c.reporte", "c.orden", "c.activo", "c.unidades",
         eb.selectFrom("productos as p").select((e) => e.fn.countAll<number>().as("n")).whereRef("p.categoria", "=", "c.codigo").as("productos")])
       .orderBy("c.activo", "desc").orderBy(alfa("c.nombre")).execute();
     return lista;
