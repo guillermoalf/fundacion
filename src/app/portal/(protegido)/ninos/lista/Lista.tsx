@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useAviso } from "../../../_ui/Avisos";
 import { marcarAsistencia } from "../acciones";
 
@@ -12,6 +12,8 @@ const BOTONES: { estado: Estado; texto: string; activo: string }[] = [
   { estado: "ausente", texto: "No vino", activo: "bg-red-600 text-white border-red-600" },
   { estado: "justificada", texto: "Justificada", activo: "bg-slate-600 text-white border-slate-600" },
 ];
+
+const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicial }: {
   fecha: string;
@@ -26,9 +28,13 @@ export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicia
   const [, iniciar] = useTransition();
   const aviso = useAviso();
 
-  const visibles = ninos.filter((n) => aula === null || n.aula === aula);
-  const cuenta = (e: Estado) => visibles.filter((n) => marcas[n.id]?.estado === e).length;
-  const faltan = visibles.filter((n) => !marcas[n.id]);
+  const [buscar, setBuscar] = useState("");
+  const buscador = useRef<HTMLInputElement>(null);
+  const delAula = ninos.filter((n) => aula === null || n.aula === aula);
+  // Con texto en el buscador se busca en todas las aulas (en el portón llegan de cualquier aula).
+  const visibles = buscar.trim() ? ninos.filter((n) => sinTildes(n.nombre).includes(sinTildes(buscar.trim()))) : delAula;
+  const cuenta = (e: Estado) => delAula.filter((n) => marcas[n.id]?.estado === e).length;
+  const faltan = delAula.filter((n) => !marcas[n.id]);
 
   function marcar(id: string, estado: Estado, motivo: string | null = null) {
     const antes = marcas[id];
@@ -74,14 +80,20 @@ export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicia
         <span className="font-semibold text-red-700">{cuenta("ausente")} no vinieron</span>
         <span className="text-slate-600">{cuenta("justificada")} justificadas</span>
         <span className={faltan.length ? "font-semibold text-amber-800" : "text-slate-500"}>{faltan.length} sin marcar</span>
+        <div className="relative w-full pt-1">
+          <input ref={buscador} type="search" inputMode="search" autoComplete="off" placeholder="Buscar niño o niña por nombre…" aria-label="Buscar niño o niña"
+            value={buscar} onChange={(e) => setBuscar(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200" />
+        </div>
       </div>
+      {buscar.trim() && visibles.length === 0 && <p className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-600">Ningún niño se llama así.</p>}
       <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {visibles.map((n) => {
           const m = marcas[n.id];
           return (
             <li key={n.id} className={`flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${m ? "" : "bg-amber-50/60"}`}>
               <div>
-                <p className="text-lg font-medium">{n.nombre}</p>
+                <p className="text-lg font-medium">{n.nombre}{buscar.trim() && aulas.length > 1 && <span className="ml-2 text-sm font-normal text-slate-500">{aulas.find((x) => x.id === n.aula)?.nombre}</span>}</p>
                 <p className="text-sm text-slate-500">
                   {m?.estado === "presente" && m.hora ? `Llegó a las ${m.hora}` : m?.estado === "justificada" && m.motivo ? m.motivo : guardando === n.id ? "Guardando…" : m ? "" : "Sin marcar"}
                   {n.alergias && <span className="ml-2 font-medium text-red-700">Alergias: {n.alergias}</span>}
@@ -96,6 +108,8 @@ export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicia
                         if (motivo === null) return;
                         marcar(n.id, b.estado, motivo);
                       } else marcar(n.id, b.estado);
+                      // Al marcar desde el buscador se limpia para el siguiente niño.
+                      if (buscar) { setBuscar(""); buscador.current?.focus(); }
                     }}
                     className={`min-h-12 rounded-xl border px-3 py-2 text-base font-semibold ${m?.estado === b.estado ? b.activo : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
                     {b.texto}
