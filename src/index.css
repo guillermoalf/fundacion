@@ -10,3 +10,13 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New",
     monospace;
 }
+
+/* Barra de desplazamiento del menú del portal: del color del fondo, sin el carril blanco. */
+.scroll-menu {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+.scroll-menu::-webkit-scrollbar { width: 6px; }
+.scroll-menu::-webkit-scrollbar-track { background: transparent; }
+.scroll-menu::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 9999px; }
+.scroll-menu::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
