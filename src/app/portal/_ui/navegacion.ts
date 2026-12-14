@@ -24,7 +24,7 @@ export const MENU: SeccionMenu[] = [
       { href: "/portal/depreciacion", etiqueta: "Tabla de depreciación" },
       { href: "/portal/conteos", etiqueta: "Conteo físico" },
     ] },
-  { titulo: "Compras", icono: "compras", color: "#4ade80", items: [
+  { titulo: "Inventario", icono: "compras", color: "#4ade80", items: [
       { href: "/portal/compras", etiqueta: "Compras" },
       { href: "/portal/proveedores", etiqueta: "Proveedores" },
       { href: "/portal/inventario", etiqueta: "Inventario" },
