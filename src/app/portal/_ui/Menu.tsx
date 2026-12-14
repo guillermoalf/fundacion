@@ -157,7 +157,7 @@ export default function Menu({ secciones, cabecera, pie, inicial, foto, insignia
             <div className="hidden group-hover/menu:block group-focus-within/menu:block">{cabecera}</div>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
+        <div className="scroll-menu flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
           <Enlaces secciones={secciones} pathname={pathname} compacto insignias={insignias} />
         </div>
         <div className="border-t border-white/10 px-3 py-4">
@@ -195,7 +195,7 @@ export default function Menu({ secciones, cabecera, pie, inicial, foto, insignia
                 ×
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 py-4">
+            <div className="scroll-menu flex-1 overflow-y-auto px-3 py-4">
               <Enlaces secciones={secciones} pathname={pathname} compacto={false} alElegir={() => setAbierto(false)} insignias={insignias} />
             </div>
             <div className="border-t border-white/10 px-4 py-4">{pie}</div>
