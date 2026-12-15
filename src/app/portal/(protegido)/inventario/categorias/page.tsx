@@ -4,7 +4,7 @@ import Encabezado from "../../../_ui/Encabezado";
 import { Insignia } from "../../../_ui/Insignias";
 import { estiloTarjeta } from "../../../_ui/estilos";
 import { REPORTES_CATEGORIA } from "../datos";
-import { FormularioCategoria } from "./Formularios";
+import { EliminarCategoria, FormularioCategoria } from "./Formularios";
 import { alfa } from "@/lib/db/orden";
 
 export const metadata: Metadata = { title: "Categorías de productos" };
@@ -23,7 +23,7 @@ export default async function CategoriasPage() {
       <Encabezado
         migas={[{ etiqueta: "Inventario", href: "/portal/inventario" }, { etiqueta: "Categorías" }]}
         titulo="Categorías de productos"
-        descripcion="Las que se ofrecen al registrar compras y productos. Para quitar una, desmarque «En uso»: deja de ofrecerse, pero los productos que ya la tienen la conservan y nada se borra."
+        descripcion="Las que se ofrecen al registrar compras y productos. «En uso» la deja de ofrecer sin tocar nada; «Eliminar» la borra y pasa sus productos a otra categoría."
       />
       <div className="space-y-6">
         {esAdmin && (
@@ -42,6 +42,10 @@ export default async function CategoriasPage() {
                 <span className="text-slate-500">{Number(c.productos ?? 0)} {Number(c.productos ?? 0) === 1 ? "producto" : "productos"}</span>
               </div>
               {esAdmin ? <FormularioCategoria v={{ ...c, orden: Number(c.orden) }} /> : <p className="text-lg font-medium">{c.nombre}</p>}
+              {esAdmin && (
+                <EliminarCategoria codigo={c.codigo} nombre={c.nombre} productos={Number(c.productos ?? 0)}
+                  otras={cats.filter((x) => x.activo && x.codigo !== c.codigo).map((x) => ({ valor: x.codigo, texto: x.nombre }))} />
+              )}
             </div>
           ))}
         </section>

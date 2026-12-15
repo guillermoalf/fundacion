@@ -209,3 +209,14 @@ export async function eliminarConteoInventario(id: string): Promise<Resultado> {
   }
   return r;
 }
+
+/** Elimina una categoría de inventario (solo dirección; lo decide la base). Si tiene productos, pasan a `reemplazo`. */
+export async function eliminarCategoriaProducto(codigo: string, reemplazo: string | null): Promise<Resultado> {
+  const { consultar } = await obtenerSesion();
+  const r = await ejecutar(async () => {
+    await consultar((tx) => sql`select eliminar_categoria_producto(${codigo}, ${reemplazo})`.execute(tx));
+    return {};
+  });
+  if (r.ok) revalidatePath("/portal/inventario", "layout");
+  return r;
+}
