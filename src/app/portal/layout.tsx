@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function PortalLayout({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen bg-slate-50 text-slate-900 antialiased">{children}</div>;
+  return <div className="portal min-h-screen bg-slate-50 text-slate-900 antialiased">{children}</div>;
 }
