@@ -15,7 +15,7 @@ export const PRIVADO = "Privado";
 export const SUBSIDIOS_NINOS = ["PANI", "IMAS"];
 export const subsidioNino = sql<string | null>`case when n.privado then ${PRIVADO} else f.codigo end`.as("fuente");
 
-export async function asistenciaDelMes(tx: Tx, mes: string, filtro: { fuente?: string | null; aula?: number | null } = {}) {
+export async function asistenciaDelMes(tx: Tx, mes: string, filtro: { fuente?: string | null; aula?: number | null; nino?: string | null } = {}) {
   const { desde, hasta } = rangoMes(mes);
   let q = tx.selectFrom("ninos as n").leftJoin("ubicaciones as u", "u.id", "n.aula_id").leftJoin("fuentes_financiamiento as f", "f.id", "n.fuente_id")
     .select(["n.id", "n.nombre", "n.apellidos", "n.identificacion", "n.fecha_nacimiento", "u.nombre as aula", subsidioNino])
@@ -24,6 +24,7 @@ export async function asistenciaDelMes(tx: Tx, mes: string, filtro: { fuente?: s
   if (filtro.fuente === PRIVADO) q = q.where("n.privado", "=", true);
   else if (filtro.fuente) q = q.where("f.codigo", "=", filtro.fuente);
   if (filtro.aula) q = q.where("n.aula_id", "=", filtro.aula);
+  if (filtro.nino) q = q.where("n.id", "=", filtro.nino);
   const ninos = await q.orderBy(alfa("n.nombre")).orderBy(alfa("n.apellidos")).execute();
   const marcas = ninos.length
     ? await tx.selectFrom("asistencia_ninos").select(["nino_id", "fecha", "estado"]).where("fecha", ">=", desde).where("fecha", "<=", hasta)
