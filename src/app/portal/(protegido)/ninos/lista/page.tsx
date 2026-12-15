@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { fecha as fechaTexto, hoyCR } from "@/lib/portal/formato";
 import Encabezado from "../../../_ui/Encabezado";
@@ -21,6 +22,7 @@ export default async function ListaPage({ searchParams }: { searchParams: Promis
       .where("n.fecha_ingreso", "<=", dia)
       .where((eb) => eb.or([eb("n.estado", "=", "activo"), eb("n.fecha_retiro", ">=", dia)]))
       .orderBy(alfa("n.nombre")).orderBy(alfa("n.apellidos")).execute(),
+    colores: await coloresUbicaciones(tx),
     marcas: await tx.selectFrom("asistencia_ninos").select(["nino_id", "estado", "hora_llegada", "motivo"]).where("fecha", "=", dia).execute(),
   }));
   const aulas = [...new Map(d.ninos.map((n) => [n.aula_id ?? 0, n.aula ?? "Sin aula"])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -43,7 +45,7 @@ export default async function ListaPage({ searchParams }: { searchParams: Promis
       <Lista
         key={dia}
         fecha={dia}
-        aulas={aulas.map(([id, nombre]) => ({ id, nombre }))}
+        aulas={aulas.map(([id, nombre]) => ({ id, nombre, color: d.colores.get(nombre) ?? null }))}
         aulaInicial={sp.aula ? Number(sp.aula) : null}
         ninos={d.ninos.map((n) => ({ id: n.id, nombre: `${n.nombre} ${n.apellidos}`, aula: n.aula_id ?? 0, alergias: n.alergias }))}
         marcas={Object.fromEntries(d.marcas.map((m) => [m.nino_id, { estado: m.estado as "presente" | "ausente" | "justificada", hora: m.hora_llegada?.slice(0, 5) ?? null, motivo: m.motivo }]))}

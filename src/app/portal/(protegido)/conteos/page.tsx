@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { celdaUbicacion, coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import { sql } from "kysely";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { fecha, hoyCR } from "@/lib/portal/formato";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Conteo físico" };
 
 export default async function ConteosPage() {
   const { consultar, puedeEscribir } = await obtenerSesion();
+  const colores = await consultar((tx) => coloresUbicaciones(tx));
   const d = await consultar(async (tx) => ({
     conteos: await tx.selectFrom("conteos_fisicos as c").innerJoin("ubicaciones as u", "u.id", "c.ubicacion_id").innerJoin("empleados as e", "e.id", "c.responsable_id")
       .select(["c.id", "c.fecha", "c.cerrado", "c.acta_firmada_url", "u.nombre as ubicacion", "e.nombre as responsable",
@@ -38,7 +40,7 @@ export default async function ConteosPage() {
             const est = !c.cerrado ? { texto: "En curso", tono: "ambar" as const } : c.acta_firmada_url ? { texto: "Cerrado y firmado", tono: "verde" as const } : { texto: "Falta el acta firmada", tono: "ambar" as const };
             return {
               id: c.id, href: `/portal/conteos/${c.id}`,
-              celdas: { ubicacion: c.ubicacion, fecha: fecha(c.fecha)!, responsable: c.responsable, faltantes: c.cerrado ? String(c.faltantes) : { vacio: true }, estado: est },
+              celdas: { ubicacion: celdaUbicacion(c.ubicacion, colores, { vacio: true as const }), fecha: fecha(c.fecha)!, responsable: c.responsable, faltantes: c.cerrado ? String(c.faltantes) : { vacio: true }, estado: est },
               orden: { fecha: c.fecha, faltantes: c.faltantes },
               filtros: { ubicacion: c.ubicacion, estado: est.texto },
             };
