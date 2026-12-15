@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { celdaUbicacion, coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { fecha, hoyCR } from "@/lib/portal/formato";
 import { estudiosPani, resumenEstudios } from "@/lib/portal/estudios";
@@ -14,6 +15,7 @@ const ORDEN = { falta: 0, vencido: 1, urgente: 2, aviso: 3, vigente: 4 } as cons
 
 export default async function EstudiosPage() {
   const { consultar, veNotasNinos } = await obtenerSesion();
+  const colores = await consultar((tx) => coloresUbicaciones(tx));
   if (!veNotasNinos) return <SinPermiso que="los estudios socioeconómicos" />;
   const hoy = hoyCR();
   const { reglas, estudios } = await consultar((tx) => estudiosPani(tx, hoy));
@@ -55,7 +57,7 @@ export default async function EstudiosPage() {
             vence: fecha(e.vence) ?? { vacio: true },
             faltan: e.diasRestantes === null ? { vacio: true } : e.diasRestantes <= 0 ? { texto: `venció hace ${-e.diasRestantes}`, tono: "rojo" } : e.diasRestantes,
             elaborado: e.ultimo ? fecha(e.ultimo.fecha)! : null,
-            trabajador: e.ultimo?.trabajador ?? { vacio: true }, aula: e.aula ?? { vacio: true },
+            trabajador: e.ultimo?.trabajador ?? { vacio: true }, aula: celdaUbicacion(e.aula, colores, { vacio: true as const }),
             documento: e.ultimo?.documento ? { texto: "Ver", href: e.ultimo.documento } : { vacio: true },
           },
           orden: { vence: e.vence, faltan: e.diasRestantes, elaborado: e.ultimo?.fecha ?? null },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { celdaUbicacion, coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import Encabezado from "../../_ui/Encabezado";
 import Tabla from "../../_ui/Tabla";
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Pendientes" };
 
 export default async function PendientesPage() {
   const { consultar } = await obtenerSesion();
+  const colores = await consultar((tx) => coloresUbicaciones(tx));
   const { alertas, lineas } = await consultar(async (tx) => {
     const alertas = await tx.selectFrom("v_activos_alertas").select(["activo_id", "placa", "tipo_bien", "ubicacion", "alerta"]).orderBy("ubicacion").orderBy("placa").execute();
     const ids = [...new Set(alertas.map((a) => a.activo_id!))];
@@ -62,7 +64,7 @@ export default async function PendientesPage() {
               activo: a.tipoBien,
               unidades: n,
               placa: a.placa ?? { texto: "Sin placa", tono: "ambar" },
-              ubicacion: a.ubicacion ?? { texto: "Sin ubicación", tono: "ambar" },
+              ubicacion: celdaUbicacion(a.ubicacion, colores, { texto: "Sin ubicación", tono: "ambar" as const }),
               accion: { texto: "Completar", href, ayuda: a.pendientes },
               falta: a.pendientes.join(", "),
             },

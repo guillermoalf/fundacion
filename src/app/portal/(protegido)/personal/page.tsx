@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { celdaUbicacion, coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import Link from "next/link";
 import { sql } from "kysely";
 import { obtenerSesion } from "@/lib/portal/sesion";
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Personal" };
 
 export default async function PersonalPage() {
   const { consultar, puedeEscribir, veSalarios } = await obtenerSesion();
+  const colores = await consultar((tx) => coloresUbicaciones(tx));
   const { personas, conPin, vacaciones, aportes } = await consultar(async (tx) => ({
     vacaciones: (await saldosVacaciones(tx, hoyCR())).saldos,
     aportes: veSalarios ? await tx.selectFrom("salario_aportes as a").innerJoin("fuentes_financiamiento as f", "f.id", "a.fuente_id")
@@ -45,7 +47,7 @@ export default async function PersonalPage() {
           id: p.id,
           href: `/portal/personal/${p.id}`,
           celdas: {
-            nombre: p.nombre, puesto: p.puesto, aula: p.aula ?? { vacio: true },
+            nombre: p.nombre, puesto: p.puesto, aula: celdaUbicacion(p.aula, colores, { vacio: true as const }),
             fuente: (() => {
               const suyos = aportes.filter((a) => a.empleado_id === p.id);
               const vig = suyos.filter((a) => a.vigente_desde === suyos[0]?.vigente_desde);

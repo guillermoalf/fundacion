@@ -10,3 +10,13 @@ export const COLORES_UBICACION = [
 ];
 
 export const colorUbicacion = (id: number, color: string | null | undefined) => color ?? COLORES_UBICACION[id % COLORES_UBICACION.length].valor;
+
+/** Color de cada ubicación por nombre (los nombres son únicos), para pintarlas en cualquier lista. */
+export async function coloresUbicaciones(tx: import("@/lib/db").Tx) {
+  const u = await tx.selectFrom("ubicaciones").select(["id", "nombre", "color"]).execute();
+  return new Map(u.map((x) => [x.nombre, colorUbicacion(x.id, x.color)]));
+}
+
+/** Celda de Tabla con la ubicación en su color; sin ubicación, lo que se indique. */
+export const celdaUbicacion = <T,>(nombre: string | null | undefined, colores: Map<string, string>, sinUbicacion: T) =>
+  nombre ? (colores.has(nombre) ? { texto: nombre, color: colores.get(nombre)! } : nombre) : sinUbicacion;

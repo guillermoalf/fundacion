@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { celdaUbicacion, coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import { notFound } from "next/navigation";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { cantidad, colones, fecha, fechaHora } from "@/lib/portal/formato";
@@ -44,6 +45,7 @@ export default async function ReportePage({ params, searchParams }: { params: Pr
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sp = await searchParams;
   const { consultar, esAdmin } = await obtenerSesion();
+  const colores = await consultar((tx) => coloresUbicaciones(tx));
   const d = await consultar(async (tx) => {
     const r = await tx.selectFrom("reportes").selectAll().where("id", "=", id).executeTakeFirst();
     if (!r) return null;
@@ -144,7 +146,7 @@ export default async function ReportePage({ params, searchParams }: { params: Pr
             id: a.id,
             href: `/portal/activos/${a.id}`,
             celdas: {
-              bien: a.tipoBien, placa: a.placa ?? { vacio: true }, aula: a.ubicacion ?? { vacio: true },
+              bien: a.tipoBien, placa: a.placa ?? { vacio: true }, aula: celdaUbicacion(a.ubicacion, colores, { vacio: true as const }),
               estado: ESTADOS_ACTIVO[a.estado as keyof typeof ESTADOS_ACTIVO] ?? a.estado,
               fuente: a.fuente, fecha: fecha(a.fechaAdquisicion), costo: colones(a.costo),
               categoria: a.categoria ?? { vacio: true }, marca: a.marca ?? { vacio: true }, serie: a.serie ?? { vacio: true },

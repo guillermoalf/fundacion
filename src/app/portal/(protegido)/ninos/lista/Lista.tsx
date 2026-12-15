@@ -17,7 +17,7 @@ const sinTildes = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 
 export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicial }: {
   fecha: string;
-  aulas: { id: number; nombre: string }[];
+  aulas: { id: number; nombre: string; color?: string | null }[];
   aulaInicial: number | null;
   ninos: { id: string; nombre: string; aula: number; alergias: string | null }[];
   marcas: Record<string, Marca>;
@@ -67,9 +67,10 @@ export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicia
     <div className="space-y-4">
       {aulas.length > 1 && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Aula">
-          {[{ id: null as number | null, nombre: "Todas" }, ...aulas].map((a) => (
+          {[{ id: null as number | null, nombre: "Todas", color: null as string | null | undefined }, ...aulas].map((a) => (
             <button key={a.id ?? "todas"} type="button" role="tab" aria-selected={aula === a.id} onClick={() => setAula(a.id)}
               className={`rounded-full border px-4 py-2 font-medium ${aula === a.id ? "border-sky-700 bg-sky-700 text-white" : "border-slate-300 bg-white text-slate-700"}`}>
+              {a.color && <span aria-hidden className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: a.color }} />}
               {a.nombre}
             </button>
           ))}
@@ -93,7 +94,7 @@ export default function Lista({ fecha, aulas, aulaInicial, ninos, marcas: inicia
           return (
             <li key={n.id} className={`flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${m ? "" : "bg-amber-50/60"}`}>
               <div>
-                <p className="text-lg font-medium">{n.nombre}{buscar.trim() && aulas.length > 1 && <span className="ml-2 text-sm font-normal text-slate-500">{aulas.find((x) => x.id === n.aula)?.nombre}</span>}</p>
+                <p className="text-lg font-medium">{n.nombre}{buscar.trim() && aulas.length > 1 && <span className="ml-2 inline-flex items-center gap-1 text-sm font-normal text-slate-500">{aulas.find((x) => x.id === n.aula)?.color && <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: aulas.find((x) => x.id === n.aula)!.color! }} />}{aulas.find((x) => x.id === n.aula)?.nombre}</span>}</p>
                 <p className="text-sm text-slate-500">
                   {m?.estado === "presente" && m.hora ? `Llegó a las ${m.hora}` : m?.estado === "justificada" && m.motivo ? m.motivo : guardando === n.id ? "Guardando…" : m ? "" : "Sin marcar"}
                   {n.alergias && <span className="ml-2 font-medium text-red-700">Alergias: {n.alergias}</span>}

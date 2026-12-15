@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { celdaUbicacion, coloresUbicaciones } from "@/lib/portal/ubicaciones";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/portal/sesion";
 import { hoyCR } from "@/lib/portal/formato";
@@ -18,6 +19,7 @@ export const metadata: Metadata = { title: "Niños y niñas" };
 
 export default async function NinosPage() {
   const { consultar, veNinos, editaNinos, esPersonal, veNotasNinos } = await obtenerSesion();
+  const colores = await consultar((tx) => coloresUbicaciones(tx));
   if (!veNinos) return <SinPermiso que="los datos de los niños" />;
   const hoy = hoyCR();
   const d = await consultar(async (tx) => {
@@ -88,7 +90,7 @@ export default async function NinosPage() {
             celdas: {
               nombre: `${n.nombre} ${n.apellidos}`,
               edad: textoEdad(e) ?? { vacio: true },
-              aula: n.aula ?? { vacio: true },
+              aula: celdaUbicacion(n.aula, colores, { vacio: true as const }),
               responsable: r ? `${r.nombre} (${r.parentesco.toLowerCase()})` : { vacio: true },
               telefono: r?.telefono ? { texto: r.telefono, href: `tel:${r.telefono.replace(/[^\d+]/g, "")}` } : { vacio: true },
               fuente: n.fuente ?? { vacio: true },
