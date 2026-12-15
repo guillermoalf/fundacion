@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { BotonEnviar, Campo, Casilla, FormularioAccion, MensajeError, Seleccion } from "../../../_ui/Formulario";
-import { useAvisoResultado } from "../../../_ui/Avisos";
-import { crearCategoria, editarCategoria } from "../acciones";
+import { useAviso, useAvisoResultado } from "../../../_ui/Avisos";
+import { crearCategoria, editarCategoria, eliminarCategoriaProducto } from "../acciones";
 import { REPORTES_CATEGORIA } from "../datos";
 import { UNIDADES } from "@/lib/portal/unidades";
 
@@ -37,5 +37,40 @@ export function FormularioCategoria({ v }: { v?: { codigo: string; nombre: strin
       </details>
       <div className="sm:col-span-3"><MensajeError estado={estado} /></div>
     </FormularioAccion>
+  );
+}
+
+/** Eliminar una categoría. Si tiene productos, se escoge a cuál categoría pasan. */
+export function EliminarCategoria({ codigo, nombre, productos, otras }: { codigo: string; nombre: string; productos: number; otras: { valor: string; texto: string }[] }) {
+  const [abierto, setAbierto] = useState(false);
+  const [reemplazo, setReemplazo] = useState("");
+  const [pend, iniciar] = useTransition();
+  const aviso = useAviso();
+  const eliminar = () => {
+    if (productos > 0 && !reemplazo) return aviso("Escoja a cuál categoría pasan sus productos.", "error");
+    if (!confirm(`¿Eliminar la categoría «${nombre}»?`)) return;
+    iniciar(async () => {
+      const r = await eliminarCategoriaProducto(codigo, productos > 0 ? reemplazo : null);
+      aviso(r.ok ? "Categoría eliminada." : r.error, r.ok ? "exito" : "error");
+      if (r.ok) setAbierto(false);
+    });
+  };
+  if (!abierto) return <button type="button" className="text-base font-medium text-red-700 hover:underline" onClick={() => setAbierto(true)}>Eliminar</button>;
+  return (
+    <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-3">
+      {productos > 0 ? (
+        <label className="block space-y-1.5">
+          <span className="text-base text-red-900">Tiene {productos} {productos === 1 ? "producto" : "productos"}. ¿A cuál categoría pasan?</span>
+          <select className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base" value={reemplazo} onChange={(e) => setReemplazo(e.target.value)}>
+            <option value="">Elija…</option>
+            {otras.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
+          </select>
+        </label>
+      ) : <p className="text-base text-red-900">No tiene productos: se elimina directo.</p>}
+      <div className="flex gap-2">
+        <button type="button" disabled={pend} onClick={eliminar} className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white disabled:opacity-60">{pend ? "Eliminando…" : "Eliminar categoría"}</button>
+        <button type="button" onClick={() => setAbierto(false)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 font-medium">Cancelar</button>
+      </div>
+    </div>
   );
 }
