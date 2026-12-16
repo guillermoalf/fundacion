@@ -11,7 +11,8 @@ import { estiloBoton } from "../../_ui/estilos";
 
 export const metadata: Metadata = { title: "Compras" };
 
-export default async function ComprasPage() {
+export default async function ComprasPage({ searchParams }: { searchParams: Promise<{ eliminada?: string }> }) {
+  const { eliminada } = await searchParams;
   const { consultar, puedeEscribir } = await obtenerSesion();
   const compras = await consultar((tx) =>
     tx.selectFrom("compras as c").innerJoin("proveedores as p", "p.id", "c.proveedor_id").innerJoin("fuentes_financiamiento as f", "f.id", "c.fuente_id")
@@ -32,6 +33,7 @@ export default async function ComprasPage() {
         descripcion="Cada factura con su foto, su fuente de financiamiento y lo que generó (activos o entradas al inventario)."
         acciones={puedeEscribir && <Link href="/portal/compras/nueva" className={estiloBoton.primario}>+ Registrar compra</Link>}
       />
+      {eliminada && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">Compra eliminada: el inventario volvió a como estaba antes de esa compra.</p>}
       <Tabla
         columnas={[
           { clave: "factura", titulo: "Factura" },

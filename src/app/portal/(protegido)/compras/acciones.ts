@@ -239,3 +239,20 @@ export async function pasarAActivos(lineaId: string): Promise<Resultado> {
   });
   return r;
 }
+
+/** Elimina una compra (de prueba o mal ingresada) y lo que generó; solo dirección y superadmin (lo decide la base). */
+export async function eliminarCompra(id: string): Promise<Resultado> {
+  const { consultar } = await obtenerSesion();
+  const r = await ejecutar(async () => {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ErrorUsuario("Compra no válida.");
+    await consultar((tx) => sql`select eliminar_compra(${id}::uuid)`.execute(tx));
+    return {};
+  });
+  if (r.ok) {
+    revalidatePath("/portal/compras");
+    revalidatePath("/portal/activos");
+    revalidatePath("/portal/inventario", "layout");
+    redirect("/portal/compras?eliminada=1");
+  }
+  return r;
+}
