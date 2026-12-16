@@ -9,6 +9,7 @@ import { casilla, ejecutar, ErrorUsuario, entero, numero, texto, textoObligatori
 import { guardarArchivo } from "@/lib/portal/archivos";
 import { hoyCR } from "@/lib/portal/formato";
 import { repartoSalario } from "@/lib/calculos/planilla";
+import { tipoValido } from "@/lib/portal/expediente";
 
 type R = Resultado | null;
 
@@ -186,5 +187,36 @@ export async function guardarDatosVacaciones(_: R, f: FormData): Promise<R> {
     return {};
   });
   if (r.ok) revalidatePath(`/portal/personal/${id}`);
+  return r;
+}
+
+/** Sube un documento al expediente de la persona (la base decide quién puede, según la carpeta). */
+export async function subirArchivoEmpleado(_: R, f: FormData): Promise<R> {
+  const { consultar } = await obtenerSesion();
+  const empleado = String(f.get("empleado_id"));
+  const r = await ejecutar(async () => {
+    const carpeta = String(f.get("carpeta")), tipo = String(f.get("tipo"));
+    if (!tipoValido(carpeta, tipo)) throw new ErrorUsuario("Tipo de documento no válido.");
+    await consultar(async (tx) => {
+      const url = await guardarArchivo(tx, f.get(`archivo_${tipo}`));
+      if (!url) throw new ErrorUsuario("Elija el archivo (PDF o foto).");
+      const a = await tx.selectFrom("archivos").select("nombre").where("id", "=", url.split("/").pop()!).executeTakeFirst();
+      await tx.insertInto("empleado_archivos").values({ empleado_id: empleado, carpeta, tipo, archivo_url: url, nombre: a?.nombre ?? null, nota: texto(f, "nota") }).execute();
+    });
+    return {};
+  });
+  if (r.ok) revalidatePath(`/portal/personal/${empleado}`);
+  return r;
+}
+
+/** Quita un documento subido por error (solo dirección): no se borra, deja de mostrarse y queda en la bitácora. */
+export async function quitarArchivoEmpleado(id: string, empleado: string): Promise<Resultado> {
+  const { consultar } = await obtenerSesion();
+  const r = await ejecutar(async () => {
+    const n = await consultar((tx) => tx.updateTable("empleado_archivos").set({ quitado_en: new Date() }).where("id", "=", id).returning("id").executeTakeFirst());
+    if (!n) throw new ErrorUsuario("Solo la dirección puede quitar documentos.");
+    return {};
+  });
+  if (r.ok) revalidatePath(`/portal/personal/${empleado}`);
   return r;
 }

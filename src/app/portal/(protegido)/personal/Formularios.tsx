@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { BotonEnviar, Campo, CampoArchivo, Casilla, FormularioAccion, MensajeError, Seleccion } from "../../_ui/Formulario";
 import { useAvisoResultado } from "../../_ui/Avisos";
-import { asignarPin, cambiarSalario, crearEmpleado, editarEmpleado, guardarAportes, guardarDatosVacaciones, guardarHorario } from "./acciones";
+import { cambiarSalario, crearEmpleado, editarEmpleado, guardarAportes, guardarDatosVacaciones, guardarHorario } from "./acciones";
 import { colones } from "@/lib/portal/formato";
 
 type Opcion = { valor: number | string; texto: string };
@@ -78,23 +78,6 @@ export function FormularioHorario({ id, actual, hoy }: { id: string; actual: Rec
       <Campo etiqueta="Rige desde" name="vigente_desde" type="date" defaultValue={hoy} ayuda="El horario anterior queda guardado hasta el día antes (las tardías pasadas no cambian)." />
       <MensajeError estado={estado} />
       <BotonEnviar>Guardar horario</BotonEnviar>
-    </FormularioAccion>
-  );
-}
-
-export function FormularioPin({ id, tiene }: { id: string; tiene: boolean }) {
-  const [estado, accion, pendiente] = useActionState(asignarPin, null);
-  useAvisoResultado(estado, "PIN guardado. Ya puede marcar en el kiosko.");
-  return (
-    <FormularioAccion accion={accion} estado={estado} pendiente={pendiente} className="space-y-3">
-      <input type="hidden" name="id" value={id} />
-      <p className="text-slate-600">{tiene ? "Ya tiene PIN. Si lo olvidó, asígnele uno nuevo." : "Todavía no tiene PIN: no puede marcar en el kiosko."}</p>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="PIN (4 números)" name="pin" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" required />
-        <Campo etiqueta="Repita el PIN" name="pin2" type="password" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" required />
-      </div>
-      <MensajeError estado={estado} />
-      <BotonEnviar variante="secundario">{tiene ? "Cambiar PIN" : "Asignar PIN"}</BotonEnviar>
     </FormularioAccion>
   );
 }

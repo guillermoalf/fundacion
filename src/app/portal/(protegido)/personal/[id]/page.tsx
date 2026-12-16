@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { sql } from "kysely";
 import { obtenerSesion } from "@/lib/portal/sesion";
-import { cantidad, colones, fecha, hoyCR } from "@/lib/portal/formato";
+import { cantidad, colones, fecha, fechaHora, hoyCR } from "@/lib/portal/formato";
 import Encabezado from "../../../_ui/Encabezado";
 import { estiloTarjeta } from "../../../_ui/estilos";
-import { FormularioAportes, FormularioDatosVacaciones, FormularioEmpleado, FormularioHorario, FormularioPin, FormularioSalario } from "../Formularios";
+import { FormularioAportes, FormularioDatosVacaciones, FormularioEmpleado, FormularioHorario, FormularioSalario } from "../Formularios";
+import ArchivosEmpleado from "./Archivos";
+import Link from "next/link";
 import { saldosVacaciones } from "@/lib/portal/vacaciones";
 import { Insignia } from "../../../_ui/Insignias";
 import { alfa } from "@/lib/db/orden";
 
 export const metadata: Metadata = { title: "Persona" };
 
-export default async function EmpleadoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ guardado?: string }> }) {
+export default async function EmpleadoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ guardado?: string; pestana?: string }> }) {
   const { id } = await params;
-  const { guardado } = await searchParams;
-  const { consultar, puedeEscribir, veSalarios, editaSalarios, esAdmin } = await obtenerSesion();
+  const { guardado, pestana: pedida } = await searchParams;
+  const { consultar, puedeEscribir, veSalarios, editaSalarios, esAdmin, perfil } = await obtenerSesion();
+  // Expedientes y vacaciones: dirección y contabilidad; pagos: quien ve salarios (lo hace cumplir el RLS).
+  const veExpedientes = esAdmin || perfil?.rol === "contabilidad";
+  const carpetas = [...(veExpedientes ? ["expedientes", "vacaciones"] : []), ...(veSalarios ? ["pagos"] : [])];
   const hoy = hoyCR();
   const d = await consultar(async (tx) => {
     const e = await tx.selectFrom("empleados").selectAll().where("id", "=", id).executeTakeFirst();
@@ -24,7 +28,6 @@ export default async function EmpleadoPage({ params, searchParams }: { params: P
       e,
       horario: await tx.selectFrom("horarios").select(["dia_semana", "hora_entrada", "hora_salida"]).where("empleado_id", "=", id)
         .where("vigente_desde", "<=", hoy).where((eb) => eb.or([eb("vigente_hasta", "is", null), eb("vigente_hasta", ">=", hoy)])).execute(),
-      tienePin: (await sql<{ si: boolean }>`select ${id}::uuid in (select empleados_con_pin()) as si`.execute(tx)).rows[0].si,
       salarios: await tx.selectFrom("salarios").select(["salario_mensual", "vigente_desde", "motivo"]).where("empleado_id", "=", id).orderBy("vigente_desde", "desc").execute(),
       ubicaciones: await tx.selectFrom("ubicaciones").select(["id", "nombre"]).orderBy(alfa("nombre")).execute(),
       fuentes: await tx.selectFrom("fuentes_financiamiento").select(["id", "codigo", "nombre"]).orderBy("id").execute(),
@@ -32,18 +35,36 @@ export default async function EmpleadoPage({ params, searchParams }: { params: P
         .select(["a.vigente_desde", "a.fuente_id", "a.monto", "f.codigo"]).where("a.empleado_id", "=", id).orderBy("a.vigente_desde", "desc").orderBy("a.monto").execute() : [],
       vacaciones: (await saldosVacaciones(tx, hoy, [id])).saldos.get(id) ?? null,
       solicitudes: await tx.selectFrom("solicitudes_vacaciones").select(["id", "desde", "hasta", "dias_habiles", "estado"]).where("empleado_id", "=", id).orderBy("desde", "desc").limit(10).execute(),
+      archivos: carpetas.length ? await tx.selectFrom("empleado_archivos as a").leftJoin("perfiles as p", "p.id", "a.subido_por")
+        .select(["a.id", "a.carpeta", "a.tipo", "a.archivo_url", "a.nombre", "a.nota", "a.creado_en", "p.nombre as quien"])
+        .where("a.empleado_id", "=", id).where("a.quitado_en", "is", null).orderBy("a.creado_en", "desc").execute() : [],
       usuarios: esAdmin ? await tx.selectFrom("perfiles").select(["id", "nombre"]).where("activo", "=", true).orderBy(alfa("nombre")).execute() : [],
     };
   });
   if (!d) notFound();
   const { e } = d;
+  const pestanas = [
+    { clave: "datos", titulo: "Datos generales" }, { clave: "horario", titulo: "Horario" },
+    ...(veSalarios ? [{ clave: "salario", titulo: "Salario" }] : []), { clave: "vacaciones", titulo: "Vacaciones" },
+    ...(carpetas.length ? [{ clave: "archivos", titulo: "Archivos adjuntos" }] : []),
+  ];
+  const pestana = pestanas.some((t) => t.clave === pedida) ? pedida! : "datos";
   const actual = Object.fromEntries(d.horario.map((h) => [h.dia_semana, { entrada: h.hora_entrada.slice(0, 5), salida: h.hora_salida.slice(0, 5) }]));
 
   return (
     <>
       <Encabezado migas={[{ etiqueta: "Personal", href: "/portal/personal" }, { etiqueta: e.nombre }]} titulo={e.nombre} descripcion={e.puesto} />
       {guardado && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">Cambios guardados.</p>}
-      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+      <nav aria-label="Secciones" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+        {pestanas.map((t) => (
+          <Link key={t.clave} href={`/portal/personal/${e.id}?pestana=${t.clave}`} scroll={false} aria-current={t.clave === pestana ? "page" : undefined}
+            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-base font-medium ${t.clave === pestana ? "border-sky-700 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            {t.titulo}
+          </Link>
+        ))}
+      </nav>
+      <div className="max-w-4xl space-y-6">
+        {pestana === "datos" && (<>
         <section className={estiloTarjeta}>
           <h2 className="mb-4 text-xl font-semibold">Datos</h2>
           {e.foto_url && <img src={e.foto_url} alt={`Foto de ${e.nombre}`} className="mb-4 h-28 w-28 rounded-full object-cover" />}
@@ -57,12 +78,15 @@ export default async function EmpleadoPage({ params, searchParams }: { params: P
             <p className="text-slate-600">Solo lectura.</p>
           )}
         </section>
-        <div className="space-y-6">
+        </>)}
+        {pestana === "horario" && (<>
           <section className={estiloTarjeta}>
             <h2 className="mb-1 text-xl font-semibold">Horario</h2>
             <p className="mb-4 text-slate-600">Se usa para calcular las llegadas tardías. Deje vacíos los días que no trabaja.</p>
             {puedeEscribir ? <FormularioHorario id={e.id} actual={actual} hoy={hoy} /> : <p>{d.horario.length ? `${d.horario.length} días con horario.` : "Sin horario."}</p>}
           </section>
+        </>)}
+        {pestana === "salario" && (<>
           {veSalarios && (
             <section className={estiloTarjeta}>
               <h2 className="mb-2 text-xl font-semibold">Salario</h2>
@@ -103,6 +127,8 @@ export default async function EmpleadoPage({ params, searchParams }: { params: P
               </section>
             );
           })()}
+        </>)}
+        {pestana === "vacaciones" && (<>
           <section className={estiloTarjeta}>
             <h2 className="mb-1 text-xl font-semibold">Vacaciones</h2>
             {d.vacaciones ? (
@@ -130,13 +156,12 @@ export default async function EmpleadoPage({ params, searchParams }: { params: P
               </details>
             )}
           </section>
-          {puedeEscribir && e.activo && (
-            <section className={estiloTarjeta}>
-              <h2 className="mb-2 text-xl font-semibold">PIN para marcar</h2>
-              <FormularioPin id={e.id} tiene={d.tienePin} />
-            </section>
-          )}
-        </div>
+        </>)}
+        {pestana === "archivos" && (
+          <ArchivosEmpleado empleado={e.id} carpetas={carpetas} puedeQuitar={esAdmin}
+            puedeSubir={{ expedientes: veExpedientes, vacaciones: veExpedientes, pagos: editaSalarios }}
+            archivos={d.archivos.map((a) => ({ id: a.id, carpeta: a.carpeta, tipo: a.tipo, url: a.archivo_url, nombre: a.nombre, nota: a.nota, fecha: fechaHora(a.creado_en) ?? "", quien: a.quien }))} />
+        )}
       </div>
     </>
   );

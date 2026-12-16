@@ -42,7 +42,6 @@ export const MENU: SeccionMenu[] = [
     ] },
   { titulo: "Reportes", icono: "reportes", color: "#67e8f9", items: [{ href: "/portal/reportes", etiqueta: "Reportes" }] },
   { titulo: "Administración", icono: "administracion", color: "#c4b5fd", items: [{ href: "/portal/usuarios", etiqueta: "Usuarios", roles: ["admin"] },
-      { href: "/portal/kiosko", etiqueta: "Kiosko de asistencia", roles: ["admin"] },
       { href: "/portal/bitacora", etiqueta: "Bitácora", roles: ["admin", "contabilidad", "auditor"] },
     ] },
   { titulo: "Cuenta", icono: "cuenta", color: "#e2e8f0", items: [{ href: "/portal/cuenta", etiqueta: "Mi cuenta", personal: true }] },
