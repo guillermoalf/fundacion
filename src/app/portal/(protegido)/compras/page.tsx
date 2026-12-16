@@ -48,7 +48,8 @@ export default async function ComprasPage() {
           { clave: "registro", titulo: "Registrada por", oculta: true },
           { clave: "observaciones", titulo: "Observaciones", oculta: true },
         ]}
-        filtros={[{ clave: "fuente", titulo: "Fuente" }, { clave: "proveedor", titulo: "Proveedor" }, { clave: "mes", titulo: "Mes" }, { clave: "incluye", titulo: "Incluye" }]}
+        filtros={[{ clave: "fuente", titulo: "Fuente" }, { clave: "proveedor", titulo: "Proveedor" }]}
+        rangos={["fecha"]}
         filas={compras.map((c) => ({
           id: c.id,
           href: `/portal/compras/${c.id}`,

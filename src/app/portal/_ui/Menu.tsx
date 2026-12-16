@@ -143,6 +143,10 @@ export default function Menu({ secciones, cabecera, pie, inicial, foto, insignia
   const pathname = usePathname();
   const [abierto, setAbierto] = useState(false);
   useEffect(() => setAbierto(false), [pathname]);
+  // Cuántas páginas del portal se han visitado en esta pestaña (la flecha «Volver» lo usa para saber si hay una anterior).
+  useEffect(() => {
+    try { sessionStorage.setItem("fcf:pasos", String(Number(sessionStorage.getItem("fcf:pasos") ?? 0) + 1)); } catch { /* sin almacenamiento */ }
+  }, [pathname]);
 
   return (
     <>

@@ -46,11 +46,11 @@ export function FormularioHorario({ id, actual, hoy }: { id: string; actual: Rec
   const poner = (i: number, campo: "entrada" | "salida", v: string) =>
     setHoras((hs) => hs.map((h, j) => (mismo ? (j < 5 && i < 5 ? { ...h, [campo]: v } : h) : j === i ? { ...h, [campo]: v } : h)));
   const fila = (d: string, i: number, soloLectura = false) => (
-    <div key={d} className="grid grid-cols-[6.5rem_1fr_1fr] items-center gap-2">
+    <div key={d} className="grid grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[6.5rem_1fr_1fr]">
       <span className="font-medium">{d}</span>
       {(["entrada", "salida"] as const).map((c) => (
         <input key={c} aria-label={`${d} ${c}`} name={`${c}_${i + 1}`} type="time" value={horas[i][c]} readOnly={soloLectura}
-          onChange={(e) => poner(i, c, e.target.value)} className={`rounded-xl border border-slate-300 px-3 py-2 text-base ${soloLectura ? "bg-slate-50 text-slate-500" : ""}`} />
+          onChange={(e) => poner(i, c, e.target.value)} className={`w-full min-w-0 rounded-xl border border-slate-300 px-2 py-2 text-base sm:px-3 ${soloLectura ? "bg-slate-50 text-slate-500" : ""}`} />
       ))}
     </div>
   );

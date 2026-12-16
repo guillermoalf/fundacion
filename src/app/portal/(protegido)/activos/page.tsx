@@ -53,7 +53,8 @@ export default async function ActivosPage() {
           { clave: "depreciacion", titulo: "Depreciación acumulada", alinear: "derecha", oculta: true },
           { clave: "origen", titulo: "Origen", oculta: true },
         ]}
-        filtros={[{ clave: "ubicacion", titulo: "Ubicación" }, { clave: "fuente", titulo: "Fuente" }, { clave: "estado", titulo: "Estado" }, { clave: "categoria", titulo: "Categoría" }]}
+        filtros={[{ clave: "fuente", titulo: "Fuente" }, { clave: "ubicacion", titulo: "Ubicación" }, { clave: "categoria", titulo: "Categoría" }]}
+        rangos={["costo"]}
         filas={activos.map((a) => ({
           id: a.id,
           href: `/portal/activos/${a.id}`,
