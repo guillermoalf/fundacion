@@ -87,8 +87,7 @@ export default async function InventarioPage() {
           { clave: "reporte", titulo: "Reporte mensual", oculta: true },
         ]}
         filtros={[
-          { clave: "categoria", titulo: "Categoría" }, { clave: "estado", titulo: "Estado" },
-          { clave: "proveedor", titulo: "Último proveedor" }, { clave: "habitual", titulo: "Proveedor habitual" },
+          { clave: "categoria", titulo: "Categoría" }, { clave: "proveedor", titulo: "Proveedor" }, { clave: "estado", titulo: "Estado" },
         ]}
         filas={saldos.map((s) => {
           const bajo = Number(s.stock_minimo) > 0 && Number(s.saldo) < Number(s.stock_minimo);

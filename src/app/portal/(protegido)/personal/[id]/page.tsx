@@ -55,10 +55,11 @@ export default async function EmpleadoPage({ params, searchParams }: { params: P
     <>
       <Encabezado migas={[{ etiqueta: "Personal", href: "/portal/personal" }, { etiqueta: e.nombre }]} titulo={e.nombre} descripcion={e.puesto} />
       {guardado && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">Cambios guardados.</p>}
-      <nav aria-label="Secciones" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+      {/* Sin scroll: en el celular las pestañas se acomodan en varias líneas como botones; en pantallas grandes, subrayadas. */}
+      <nav aria-label="Secciones" className="mb-6 flex flex-wrap gap-2 sm:gap-1 sm:border-b sm:border-slate-200">
         {pestanas.map((t) => (
           <Link key={t.clave} href={`/portal/personal/${e.id}?pestana=${t.clave}`} scroll={false} aria-current={t.clave === pestana ? "page" : undefined}
-            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-base font-medium ${t.clave === pestana ? "border-sky-700 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            className={`whitespace-nowrap rounded-full border px-4 py-2 text-base font-medium sm:-mb-px sm:rounded-none sm:border-0 sm:border-b-2 sm:px-4 sm:py-2.5 ${t.clave === pestana ? "border-sky-700 bg-sky-50 text-slate-900 sm:bg-transparent" : "border-slate-300 bg-white text-slate-600 hover:text-slate-900 sm:border-transparent sm:bg-transparent"}`}>
             {t.titulo}
           </Link>
         ))}

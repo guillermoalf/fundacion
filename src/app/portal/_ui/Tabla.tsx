@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Columns3, Filter, ArrowUp, ArrowDown, Info, X } from "lucide-react";
+import { Columns3, ArrowUp, ArrowDown, ChevronDown, Info, X } from "lucide-react";
 import { Falta, Insignia, type Tono } from "./Insignias";
 import { estiloInput } from "./estilos";
 import Vacio from "./Vacio";
@@ -90,6 +90,64 @@ export function Etiqueta({ color, children }: { color: string; children: ReactNo
   );
 }
 
+/** Botón de un filtro que abre su lista debajo (en el celular, centrada en la pantalla). Se cierra al tocar fuera. */
+function Desplegable({ etiqueta, valor, children }: { etiqueta: string; valor: string | null; children: ReactNode }) {
+  const [abierto, setAbierto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAbierto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAbierto(false); };
+    document.addEventListener("mousedown", fuera);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", fuera); document.removeEventListener("keydown", esc); };
+  }, [abierto]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}
+        className={`inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border px-4 py-2 text-base font-medium ${valor ? "border-sky-500 bg-sky-50 text-sky-900" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
+        <span className="truncate">{etiqueta}{valor ? <>: <span className="font-semibold">{valor}</span></> : null}</span>
+        <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 transition-transform ${abierto ? "rotate-180" : ""}`} />
+      </button>
+      {abierto && <button type="button" aria-label="Cerrar" onClick={() => setAbierto(false)} className="fixed inset-0 z-30 bg-slate-900/30 sm:hidden" />}
+      {abierto && (
+        // Computadora: debajo del botón. Celular: hoja que sube desde abajo, a lo ancho de la pantalla.
+        <div className="absolute left-0 top-full z-40 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:mt-0 max-sm:max-h-[80vh] max-sm:w-auto max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:pb-8">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="font-semibold">{etiqueta}</p>
+            <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+          </div>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Lista de opciones con casillas; con muchas opciones trae su propio buscador. */
+function OpcionesFiltro({ opciones, elegidas, cambiar }: { opciones: string[]; elegidas: string[]; cambiar: (v: string[]) => void }) {
+  const [buscar, setBuscar] = useState("");
+  const visibles = buscar ? opciones.filter((o) => sinTildes(o).includes(sinTildes(buscar))) : opciones;
+  return (
+    <div className="space-y-2">
+      {opciones.length > 8 && <input type="search" aria-label="Buscar opción" placeholder="Buscar…" value={buscar} onChange={(e) => setBuscar(e.target.value)} className={estiloInput} />}
+      <div className="max-h-72 space-y-0.5 overflow-y-auto">
+        {visibles.map((o) => {
+          const sel = elegidas.includes(o);
+          return (
+            <label key={o} className={`flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-base ${sel ? "bg-sky-50" : "hover:bg-slate-50"}`}>
+              <input type="checkbox" className="h-5 w-5 shrink-0" checked={sel} onChange={() => cambiar(sel ? elegidas.filter((y) => y !== o) : [...elegidas, o])} />
+              <span>{o}</span>
+            </label>
+          );
+        })}
+        {visibles.length === 0 && <p className="px-2 py-2 text-slate-500">Nada coincide.</p>}
+      </div>
+      {elegidas.length > 0 && <button type="button" onClick={() => cambiar([])} className="text-sm font-medium text-sky-700 hover:underline">Limpiar</button>}
+    </div>
+  );
+}
+
 function VerCelda({ c, href }: { c: Celda; href?: string }) {
   if (c === null) return <Falta />;
   if (typeof c === "string" || typeof c === "number") return href ? <Link href={href} className="font-medium text-sky-700 hover:underline">{c}</Link> : <>{c}</>;
@@ -123,6 +181,7 @@ const esFecha = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.te
  */
 export default function Tabla({
   columnas, filas, filtros = [], porPagina = 25, buscador = true, vacio, enlaceEn, id, numerar = false,
+  rangos: columnasRango = [],
 }: {
   columnas: Columna[];
   filas: Fila[];
@@ -136,6 +195,8 @@ export default function Tabla({
   id?: string;
   /** muestra el número de cada fila (1, 2, 3…) según el orden y los filtros actuales */
   numerar?: boolean;
+  /** columnas que se filtran por rango «desde–hasta» (números o fechas); ninguna si no se indica */
+  rangos?: string[];
 }) {
   const pathname = usePathname();
   const idTabla = id ?? pathname;
@@ -206,14 +267,15 @@ export default function Tabla({
   // Columnas que admiten rango: todos sus valores de `orden` son números, o todos son fechas.
   const tiposRango = useMemo(() => {
     const r: Record<string, "numero" | "fecha"> = {};
-    for (const c of columnas) {
+    for (const c of columnas.filter((x) => columnasRango.includes(x.clave))) {
       const vals = filas.map((f) => f.orden?.[c.clave]).filter((v) => v !== null && v !== undefined && v !== "");
       if (vals.length < 2) continue;
       if (vals.every((v) => typeof v === "number")) r[c.clave] = "numero";
       else if (vals.every(esFecha)) r[c.clave] = "fecha";
     }
     return r;
-  }, [columnas, filas]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columnas, filas, columnasRango.join(",")]);
 
   const resultado = useMemo(() => {
     const q = sinTildes(busqueda.trim());
@@ -280,55 +342,44 @@ export default function Tabla({
           <input type="search" placeholder="Buscar…" aria-label="Buscar" value={busqueda}
             onChange={(e) => { setBusqueda(e.target.value); setPagina(1); }} className={`${estiloInput} max-w-xs`} />
         )}
-        {hayPanelFiltros && (
-          <button type="button" className={botonBarra(panel === "filtros")} aria-expanded={panel === "filtros"} onClick={() => setPanel((p) => (p === "filtros" ? null : "filtros"))}>
-            <Filter aria-hidden className="h-4 w-4" /> Filtros{chips.length ? ` (${chips.length})` : ""}
-          </button>
-        )}
         <button type="button" className={botonBarra(panel === "columnas")} aria-expanded={panel === "columnas"} onClick={() => setPanel((p) => (p === "columnas" ? null : "columnas"))}>
           <Columns3 aria-hidden className="h-4 w-4" /> Columnas
         </button>
       </div>
 
-      {panel === "filtros" && (
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filtros.map((f) => (
-              <fieldset key={f.clave} className="space-y-1.5">
-                <legend className="mb-1 text-sm font-semibold text-slate-700">{f.titulo}</legend>
-                <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
-                  {opcionesFiltro[f.clave].map((o) => {
-                    const sel = valoresFiltro[f.clave]?.includes(o) ?? false;
-                    return (
-                      <label key={o} className="flex items-center gap-2 text-base">
-                        <input type="checkbox" className="h-4 w-4" checked={sel}
-                          onChange={() => { setValoresFiltro((x) => ({ ...x, [f.clave]: sel ? (x[f.clave] ?? []).filter((y) => y !== o) : [...(x[f.clave] ?? []), o] })); setPagina(1); }} />
-                        {o}
-                      </label>
-                    );
-                  })}
+      {hayPanelFiltros && (
+        // Un botón por filtro, con lo elegido a la vista («Ubicación: Aula 1»); al tocarlo se abre solo esa lista.
+        <div className="flex flex-wrap items-center gap-2">
+          {filtros.map((f) => {
+            const sel = valoresFiltro[f.clave] ?? [];
+            return (
+              <Desplegable key={f.clave} etiqueta={f.titulo} valor={sel.length === 1 ? sel[0] : sel.length > 1 ? `${sel.length} elegidos` : null}>
+                <OpcionesFiltro opciones={opcionesFiltro[f.clave]} elegidas={sel}
+                  cambiar={(v) => { setValoresFiltro((x) => ({ ...x, [f.clave]: v })); setPagina(1); }} />
+              </Desplegable>
+            );
+          })}
+          {Object.entries(tiposRango).map(([k, tipo]) => {
+            const c = columnas.find((x) => x.clave === k)!;
+            const v = rangos[k] ?? { desde: "", hasta: "" };
+            const poner = (campo: "desde" | "hasta", valor: string) => { setRangos((x) => ({ ...x, [k]: { ...v, [campo]: valor } })); setPagina(1); };
+            const ver = (x: string) => (tipo === "fecha" ? x.split("-").reverse().join("/") : Number(x).toLocaleString("es-CR"));
+            const valor = v.desde && v.hasta ? `${ver(v.desde)} – ${ver(v.hasta)}` : v.desde ? `desde ${ver(v.desde)}` : v.hasta ? `hasta ${ver(v.hasta)}` : null;
+            return (
+              <Desplegable key={k} etiqueta={c.titulo} valor={valor}>
+                <div className="space-y-3">
+                  {(["desde", "hasta"] as const).map((campo) => (
+                    <label key={campo} className="block space-y-1">
+                      <span className="text-sm font-medium text-slate-700">{campo === "desde" ? "Desde" : "Hasta"}</span>
+                      <input aria-label={`${c.titulo} ${campo}`} type={tipo === "fecha" ? "date" : "number"} inputMode="decimal" value={v[campo]}
+                        onChange={(e) => poner(campo, e.target.value)} className={estiloInput} placeholder={tipo === "numero" ? "₡" : undefined} />
+                    </label>
+                  ))}
+                  {valor && <button type="button" onClick={() => setRangos((x) => ({ ...x, [k]: { desde: "", hasta: "" } }))} className="text-sm font-medium text-sky-700 hover:underline">Limpiar</button>}
                 </div>
-              </fieldset>
-            ))}
-            {Object.entries(tiposRango).map(([k, tipo]) => {
-              const c = columnas.find((x) => x.clave === k)!;
-              const v = rangos[k] ?? { desde: "", hasta: "" };
-              const poner = (campo: "desde" | "hasta", valor: string) => { setRangos((x) => ({ ...x, [k]: { ...v, [campo]: valor } })); setPagina(1); };
-              return (
-                <fieldset key={k} className="space-y-1.5">
-                  <legend className="mb-1 text-sm font-semibold text-slate-700">{c.titulo}</legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input aria-label={`${c.titulo} desde`} placeholder="Desde" type={tipo === "fecha" ? "date" : "number"} inputMode="decimal" value={v.desde} onChange={(e) => poner("desde", e.target.value)} className={estiloInput} />
-                    <input aria-label={`${c.titulo} hasta`} placeholder="Hasta" type={tipo === "fecha" ? "date" : "number"} inputMode="decimal" value={v.hasta} onChange={(e) => poner("hasta", e.target.value)} className={estiloInput} />
-                  </div>
-                </fieldset>
-              );
-            })}
-          </div>
-          <div className="flex justify-end gap-2">
-            {chips.length > 0 && <button type="button" onClick={quitarTodo} className="rounded-xl px-3 py-2 font-medium text-slate-600 hover:bg-slate-100">Quitar filtros</button>}
-            <button type="button" onClick={() => setPanel(null)} className="rounded-xl bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-700">Listo</button>
-          </div>
+              </Desplegable>
+            );
+          })}
         </div>
       )}
 
@@ -364,17 +415,6 @@ export default function Tabla({
             <button type="button" onClick={() => { cambiarVisibles(porDefecto); cambiarOrden(null); }} className="rounded-xl px-3 py-2 font-medium text-slate-600 hover:bg-slate-100">Restablecer</button>
             <button type="button" onClick={() => setPanel(null)} className="rounded-xl bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-700">Listo</button>
           </div>
-        </div>
-      )}
-
-      {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {chips.map((ch) => (
-            <span key={ch.texto} className="inline-flex items-center gap-1 rounded-full bg-sky-100 py-1 pl-3 pr-1 text-sm text-sky-900">
-              {ch.texto}
-              <button type="button" aria-label={`Quitar ${ch.texto}`} onClick={() => { ch.quitar(); setPagina(1); }} className="rounded-full p-0.5 hover:bg-sky-200"><X className="h-3.5 w-3.5" /></button>
-            </span>
-          ))}
         </div>
       )}
 
