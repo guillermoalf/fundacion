@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { registrarRuta } from "./rutas";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Baby, Bell, ChevronDown, CircleUserRound, House, Package, ReceiptText, ShieldCheck, ChartColumn, Users, type LucideIcon } from "lucide-react";
 import type { IconoMenu, SeccionMenu } from "./navegacion";
@@ -143,10 +144,9 @@ export default function Menu({ secciones, cabecera, pie, inicial, foto, insignia
   const pathname = usePathname();
   const [abierto, setAbierto] = useState(false);
   useEffect(() => setAbierto(false), [pathname]);
-  // Cuántas páginas del portal se han visitado en esta pestaña (la flecha «Volver» lo usa para saber si hay una anterior).
-  useEffect(() => {
-    try { sessionStorage.setItem("fcf:pasos", String(Number(sessionStorage.getItem("fcf:pasos") ?? 0) + 1)); } catch { /* sin almacenamiento */ }
-  }, [pathname]);
+  // Recorrido por las páginas del portal (la flecha «Volver» lo usa para volver a la página anterior, no a la pestaña anterior).
+  const query = useSearchParams().toString();
+  useEffect(() => { registrarRuta(query ? `${pathname}?${query}` : pathname); }, [pathname, query]);
 
   return (
     <>
