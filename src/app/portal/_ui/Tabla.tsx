@@ -149,6 +149,27 @@ export default function Tabla({
   const [panel, setPanel] = useState<"filtros" | "columnas" | null>(null);
   const cargado = useRef(false);
 
+  // Búsqueda, filtros, orden de la vista y página se recuerdan en esta pestaña del navegador: al entrar a un registro
+  // y volver (atrás, migas o después de eliminar), la lista aparece como se dejó.
+  const claveVista = `fcf:lista:${pathname}:${idTabla}`;
+  const [restaurada, setRestaurada] = useState(false);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(claveVista) ?? "null");
+      if (v) {
+        if (typeof v.busqueda === "string") setBusqueda(v.busqueda);
+        if (v.valoresFiltro && typeof v.valoresFiltro === "object") setValoresFiltro(v.valoresFiltro);
+        if (v.rangos && typeof v.rangos === "object") setRangos(v.rangos);
+        if (Number.isInteger(v.pagina) && v.pagina > 0) setPagina(v.pagina);
+      }
+    } catch { /* sin almacenamiento: se empieza de cero */ }
+    setRestaurada(true);
+  }, [claveVista]);
+  useEffect(() => {
+    if (!restaurada) return;
+    try { sessionStorage.setItem(claveVista, JSON.stringify({ busqueda, valoresFiltro, rangos, pagina })); } catch { /* sin almacenamiento */ }
+  }, [claveVista, restaurada, busqueda, valoresFiltro, rangos, pagina]);
+
   // Preferencias del usuario (columnas y orden).
   useEffect(() => {
     let vivo = true;

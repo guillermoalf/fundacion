@@ -241,6 +241,19 @@ export interface DispositivosKiosko {
   ultimo_uso: Timestamp | null;
 }
 
+export interface EmpleadoArchivos {
+  archivo_url: string;
+  carpeta: string;
+  creado_en: Generated<Timestamp>;
+  empleado_id: string;
+  id: Generated<string>;
+  nombre: string | null;
+  nota: string | null;
+  quitado_en: Timestamp | null;
+  subido_por: Generated<string | null>;
+  tipo: string;
+}
+
 export interface Empleados {
   activo: Generated<boolean>;
   cedula: string;
@@ -588,6 +601,7 @@ export interface DB {
   conteos_fisicos: ConteosFisicos;
   conteos_inventario: ConteosInventario;
   dispositivos_kiosko: DispositivosKiosko;
+  empleado_archivos: EmpleadoArchivos;
   empleados: Empleados;
   estudios_socioeconomicos: EstudiosSocioeconomicos;
   formularios_generados: FormulariosGenerados;
