@@ -197,7 +197,8 @@ export default function Tabla({
   const resultado = useMemo(() => {
     const q = sinTildes(busqueda.trim());
     let r = filas.filter((f) => {
-      if (q && !sinTildes(Object.values(f.celdas).map(textoCelda).join(" ")).includes(q)) return false;
+      // Solo se busca en las columnas que se ven (una oculta como «Categoría» hacía aparecer filas sin explicación).
+      if (q && !sinTildes(visibles.map((k) => textoCelda(f.celdas[k] ?? null)).join(" ")).includes(q)) return false;
       for (const [k, vs] of Object.entries(valoresFiltro)) if (vs.length && !vs.includes(f.filtros?.[k] ?? "")) return false;
       for (const [k, { desde, hasta }] of Object.entries(rangos)) {
         if (!desde && !hasta) continue;
@@ -226,7 +227,7 @@ export default function Tabla({
       });
     }
     return r;
-  }, [filas, busqueda, valoresFiltro, rangos, orden, tiposRango]);
+  }, [filas, busqueda, valoresFiltro, rangos, orden, tiposRango, visibles]);
 
   const paginas = Math.max(1, Math.ceil(resultado.length / porPagina));
   const actual = Math.min(pagina, paginas);

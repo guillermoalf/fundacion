@@ -426,6 +426,14 @@ export interface PreferenciasTabla {
   usuario_id: Generated<string>;
 }
 
+export interface ProductoAlias {
+  creado_en: Generated<Timestamp>;
+  descripcion: string;
+  id: Generated<Int8>;
+  producto_id: number;
+  proveedor_id: number | null;
+}
+
 export interface Productos {
   activo: Generated<boolean>;
   categoria: string;
@@ -595,6 +603,7 @@ export interface DB {
   planilla_lineas: PlanillaLineas;
   planillas: Planillas;
   preferencias_tabla: PreferenciasTabla;
+  producto_alias: ProductoAlias;
   productos: Productos;
   proveedores: Proveedores;
   reportes: Reportes;

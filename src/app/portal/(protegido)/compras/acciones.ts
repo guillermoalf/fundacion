@@ -7,6 +7,7 @@ import { obtenerSesion } from "@/lib/portal/sesion";
 import { ejecutar, ErrorUsuario, entero, numero, texto, textoObligatorio, type Resultado } from "@/lib/portal/acciones";
 import { idsArchivos, rutaArchivo } from "@/lib/portal/archivos";
 import { normalizarUnidad } from "@/lib/portal/unidades";
+import { productosDeFactura, recordarAlias } from "@/lib/portal/alias";
 import { umbralActivo } from "@/lib/portal/catalogos";
 import { leerFacturaElectronica, type FacturaElectronica } from "@/lib/importacion/facturaElectronica";
 import { sql } from "kysely";
@@ -59,13 +60,13 @@ export async function leerFacturaXml(archivoId: string): Promise<DatosXml> {
       const prov = await tx.selectFrom("proveedores").select("id")
         .where((eb) => eb.or([eb("cedula_juridica", "=", f.emisor.identificacion ?? "-"), eb(sql`lower(nombre)`, "=", f.emisor.nombre.toLowerCase()), eb(sql`lower(nombre)`, "=", (f.emisor.nombreComercial ?? "-").toLowerCase())]))
         .executeTakeFirst();
-      const productos = await tx.selectFrom("productos").select(["id", "nombre"]).where("activo", "=", true).execute();
-      const sinTildes = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      // Cada línea se reconoce por el nombre con que ese proveedor ya la facturó antes (o un producto que se llame igual).
+      const ids = await productosDeFactura(tx, prov?.id ?? null, f.lineas.map((l) => l.detalle));
       return {
         esFactura: true,
         factura: f,
         proveedorId: prov?.id ?? null,
-        productos: f.lineas.map((l, i) => ({ linea: i, productoId: productos.find((p) => sinTildes(p.nombre) === sinTildes(l.detalle))?.id ?? null })),
+        productos: f.lineas.map((_, i) => ({ linea: i, productoId: ids[i] })),
         umbral: await umbralActivo(tx, f.fecha),
       };
     });
@@ -131,6 +132,8 @@ export async function registrarCompra(_: R, f: FormData): Promise<R> {
             nombre, unidad, categoria: (l.nuevo_categoria ?? "otro"), proveedor_habitual_id: proveedor,
           }).returning("id").executeTakeFirstOrThrow()).id;
         }
+        // La próxima factura de este proveedor con esta misma descripción va sola a este producto.
+        if (l.tipo === "consumible" && productoId) await recordarAlias(tx, proveedor!, l.descripcion, productoId);
         const { id: lineaId } = await tx.insertInto("compra_lineas").values({
           compra_id: id, tipo: l.tipo, descripcion: l.descripcion, cantidad: l.cantidad, unidad: l.unidad || "unidad",
           precio_unitario: l.precio, producto_id: productoId, iva_linea: ivas[i],
